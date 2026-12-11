@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import {
   LayoutDashboard,
   Users,
@@ -24,9 +25,12 @@ import {
   BadgeDollarSign,
   BookOpen,
   Lightbulb,
+  ChevronRight,
+  Home,
 } from 'lucide-vue-next'
 
 const auth = useAuthStore()
+const ui = useUiStore()
 const router = useRouter()
 const route = useRoute()
 const mobileOpen = ref(false)
@@ -41,49 +45,111 @@ function isMenuActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 
-const menus = computed(() => {
-  const items: Array<{ label: string; key: string; to?: string; icon: unknown; children?: Array<{ label: string; to: string; icon: unknown }> }> = [
-    { label: 'Dashboard', key: 'dashboard', to: '/', icon: LayoutDashboard },
-    { label: 'Katalog Produk', key: 'catalog', to: '/catalog', icon: BookOpen },
-    {
-      label: 'Master Data',
-      key: 'master',
-      icon: Users,
-      children: [
-        { label: 'Users', to: '/users', icon: Users },
-        { label: 'Roles', to: '/roles', icon: Shield },
-        { label: 'Companies', to: '/companies', icon: Building2 },
-        { label: 'Principals', to: '/principals', icon: Factory },
-        { label: 'Products', to: '/products', icon: Package },
-        { label: 'Kategori Produk', to: '/product-categories', icon: Tags },
-        { label: 'Spesifikasi Produk', to: '/product-specifications', icon: ClipboardList },
-        { label: 'Price List', to: '/price-lists', icon: BadgeDollarSign },
-      ],
-    },
-    { label: 'Opportunity', key: 'opportunities', to: '/opportunities', icon: Target },
-    { label: 'Activity', key: 'activities', to: '/activities', icon: ActivityIcon },
-    { label: 'Transaction', key: 'transactions', to: '/transactions', icon: Receipt },
-    { label: 'Analytics', key: 'analytics', to: '/analytics', icon: BarChart3 },
-    {
-      label: 'Forecast',
-      key: 'forecast',
-      to: '/forecasts',
-      icon: TrendingUp,
-    },
-    {
-      label: 'Hasil Simulasi Monte Carlo',
-      key: 'simulation_results',
-      to: '/simulation-results',
-      icon: LineChart,
-    },
-    {
-      label: 'Rekomendasi',
-      key: 'recommendations',
-      to: '/recommendations',
-      icon: Lightbulb,
-    },
-  ]
-  return items.filter((m) => auth.canAccess(m.key))
+type MenuChild = { label: string; to: string; icon: unknown }
+type MenuItem = { label: string; key: string; to?: string; icon: unknown; children?: MenuChild[] }
+
+const allMenus: MenuItem[] = [
+  { label: 'Dashboard', key: 'dashboard', to: '/', icon: LayoutDashboard },
+  { label: 'Katalog Produk', key: 'catalog', to: '/catalog', icon: BookOpen },
+  {
+    label: 'Master Data',
+    key: 'master',
+    icon: Users,
+    children: [
+      { label: 'Users', to: '/users', icon: Users },
+      { label: 'Roles', to: '/roles', icon: Shield },
+      { label: 'Companies', to: '/companies', icon: Building2 },
+      { label: 'Principals', to: '/principals', icon: Factory },
+      { label: 'Products', to: '/products', icon: Package },
+      { label: 'Kategori Produk', to: '/product-categories', icon: Tags },
+      { label: 'Spesifikasi Produk', to: '/product-specifications', icon: ClipboardList },
+      { label: 'Price List', to: '/price-lists', icon: BadgeDollarSign },
+    ],
+  },
+  { label: 'Opportunity', key: 'opportunities', to: '/opportunities', icon: Target },
+  { label: 'Activity', key: 'activities', to: '/activities', icon: ActivityIcon },
+  { label: 'Transaction', key: 'transactions', to: '/transactions', icon: Receipt },
+  { label: 'Analytics', key: 'analytics', to: '/analytics', icon: BarChart3 },
+  {
+    label: 'Forecast',
+    key: 'forecast',
+    to: '/forecasts',
+    icon: TrendingUp,
+  },
+  {
+    label: 'Hasil Simulasi Monte Carlo',
+    key: 'simulation_results',
+    to: '/simulation-results',
+    icon: LineChart,
+  },
+  {
+    label: 'Rekomendasi',
+    key: 'recommendations',
+    to: '/recommendations',
+    icon: Lightbulb,
+  },
+]
+
+const menus = computed(() => allMenus.filter((m) => auth.canAccess(m.key)))
+
+// ---------- Breadcrumbs ----------
+// Dibangun dari path aktif dengan logika yang sama seperti isMenuActive:
+// Dashboard > [grup menu] > menu (link) > [halaman induk detail] > halaman aktif.
+interface Crumb {
+  label: string
+  to?: string
+}
+
+// Halaman turunan dari halaman detail (punya :id) -> route detail induknya.
+const detailParent: Record<string, { name: string; label: string }> = {
+  'opportunity-edit': { name: 'opportunity-detail', label: 'Detail Opportunity' },
+  'scenario-new': { name: 'forecast-detail', label: 'Detail Forecast' },
+  'forecast-evaluation': { name: 'forecast-detail', label: 'Detail Forecast' },
+}
+
+const breadcrumbs = computed<Crumb[]>(() => {
+  const crumbs: Crumb[] = [{ label: 'Dashboard', to: '/' }]
+  const currentTitle = (route.meta.title as string | undefined) ?? ''
+  if (route.path === '/') return crumbs
+
+  let section: { label: string; to: string; group?: string } | null = null
+  for (const m of allMenus) {
+    if (m.children) {
+      const child = m.children.find((c) => isMenuActive(c.to))
+      if (child) section = { label: child.label, to: child.to, group: m.label }
+    } else if (m.to && m.to !== '/' && isMenuActive(m.to)) {
+      section = { label: m.label, to: m.to }
+    }
+    if (section) break
+  }
+
+  if (!section) {
+    if (currentTitle) crumbs.push({ label: currentTitle })
+    return crumbs
+  }
+
+  if (section.group) crumbs.push({ label: section.group })
+
+  if (route.path === section.to) {
+    crumbs.push({ label: currentTitle || section.label })
+    return crumbs
+  }
+
+  crumbs.push({ label: section.label, to: section.to })
+
+  const parent = detailParent[String(route.name ?? '')]
+  const id = route.params.id
+  if (parent && id) {
+    crumbs.push({
+      label: `${parent.label} #${id}`,
+      to: router.resolve({ name: parent.name, params: { id } }).fullPath,
+    })
+  }
+
+  if (currentTitle) {
+    crumbs.push({ label: id && !parent ? `${currentTitle} #${id}` : currentTitle })
+  }
+  return crumbs
 })
 
 watch(
@@ -98,6 +164,13 @@ watch(
 )
 
 async function handleLogout() {
+  const ok = await ui.askConfirmation({
+    title: 'Keluar dari aplikasi?',
+    message: 'Apakah Anda yakin ingin keluar? Anda perlu login kembali untuk mengakses ADI SalesTrack.',
+    confirmLabel: 'Ya, Keluar',
+    danger: true,
+  })
+  if (!ok) return
   await auth.logout()
   router.push({ name: 'landing' })
 }
@@ -215,7 +288,38 @@ const displayRole = computed(() => {
         <button class="text-slate-600 lg:hidden" @click="mobileOpen = true">
           <Menu class="h-5 w-5" />
         </button>
-        <h1 class="text-lg font-semibold text-slate-900">{{ (route.meta.title as string) ?? '' }}</h1>
+        <div class="min-w-0 flex-1">
+          <h1 class="truncate text-lg font-semibold leading-tight text-slate-900">{{ (route.meta.title as string) ?? '' }}</h1>
+          <nav aria-label="Breadcrumb" class="mt-0.5">
+            <ol class="flex min-w-0 items-center gap-1 text-xs text-slate-500">
+              <li
+                v-for="(crumb, i) in breadcrumbs"
+                :key="i"
+                class="flex min-w-0 items-center gap-1"
+                :class="i < breadcrumbs.length - 2 ? 'hidden sm:flex' : ''"
+              >
+                <ChevronRight v-if="i > 0" class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <RouterLink
+                  v-if="crumb.to && i < breadcrumbs.length - 1"
+                  :to="crumb.to"
+                  class="flex items-center gap-1 truncate hover:text-primary-600"
+                >
+                  <Home v-if="i === 0" class="h-3.5 w-3.5 shrink-0" />
+                  {{ crumb.label }}
+                </RouterLink>
+                <span
+                  v-else
+                  class="flex items-center gap-1 truncate"
+                  :class="i === breadcrumbs.length - 1 ? 'font-medium text-primary-600' : ''"
+                  :aria-current="i === breadcrumbs.length - 1 ? 'page' : undefined"
+                >
+                  <Home v-if="i === 0" class="h-3.5 w-3.5 shrink-0" />
+                  {{ crumb.label }}
+                </span>
+              </li>
+            </ol>
+          </nav>
+        </div>
       </header>
       <main class="flex-1 p-4 lg:p-6">
         <RouterView />
