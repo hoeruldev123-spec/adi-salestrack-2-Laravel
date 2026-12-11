@@ -2,7 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Rules\Recaptcha;
+use App\Support\CaptchaPass;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LoginRequest extends FormRequest
@@ -17,10 +18,16 @@ class LoginRequest extends FormRequest
         $rules = [
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'remember' => ['sometimes', 'boolean'],
         ];
 
         if (config('services.recaptcha.enabled')) {
-            $rules['recaptcha_token'] = ['required', 'string', new Recaptcha($this->ip())];
+            // Tiket dari POST /auth/captcha (verifikasi reCAPTCHA sebelum halaman login).
+            $rules['captcha_pass'] = ['required', 'string', function (string $attribute, mixed $value, Closure $fail) {
+                if (! CaptchaPass::isValid($value, $this->ip())) {
+                    $fail('Verifikasi keamanan sudah kedaluwarsa. Silakan verifikasi ulang.');
+                }
+            }];
         }
 
         return $rules;
@@ -29,7 +36,7 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'recaptcha_token.required' => 'Silakan centang "Saya bukan robot" terlebih dahulu.',
+            'captcha_pass.required' => 'Silakan selesaikan verifikasi keamanan terlebih dahulu.',
         ];
     }
 }

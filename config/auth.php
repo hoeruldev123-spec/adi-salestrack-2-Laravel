@@ -114,4 +114,18 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Masa Berlaku Token API (Sanctum)
+    |--------------------------------------------------------------------------
+    |
+    | default_hours: login biasa. remember_days: bila "Ingat saya" dicentang.
+    |
+    */
+
+    'token_lifetime' => [
+        'default_hours' => (int) env('AUTH_TOKEN_TTL_HOURS', 12),
+        'remember_days' => (int) env('AUTH_REMEMBER_TTL_DAYS', 30),
+    ],
+
 ];

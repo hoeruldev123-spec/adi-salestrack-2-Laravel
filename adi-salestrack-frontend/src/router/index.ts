@@ -5,6 +5,18 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      path: '/welcome',
+      name: 'landing',
+      component: () => import('@/views/auth/LandingView.vue'),
+      meta: { title: 'Selamat Datang', public: true },
+    },
+    {
+      path: '/verify',
+      name: 'verify',
+      component: () => import('@/views/auth/VerifyView.vue'),
+      meta: { title: 'Verifikasi Keamanan', public: true },
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('@/views/auth/LoginView.vue'),

@@ -1,9 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { authApi, type LoginResponse } from '@/api/auth'
+import { authApi, type LoginOptions, type LoginResponse } from '@/api/auth'
 import { roleNameOf, type Role, type RoleObject } from '@/constants'
 
 const TOKEN_KEY = 'adtoken'
+
+// "Ingat saya" -> localStorage (bertahan setelah browser ditutup);
+// selain itu sessionStorage (hilang saat tab/browser ditutup).
+function readToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
+}
 
 export interface AuthUser {
   id: number
@@ -14,7 +20,7 @@ export interface AuthUser {
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
+  const token = ref<string | null>(readToken())
   const user = ref<AuthUser | null>(null)
 
   const isAuthenticated = computed(() => !!token.value)
@@ -24,15 +30,17 @@ export const useAuthStore = defineStore('auth', () => {
   const isSalesManager = computed(() => roleName.value === 'SALES_MANAGER')
   const isManagement = computed(() => roleName.value === 'MANAGEMENT')
 
-  function setSession(res: LoginResponse) {
+  function setSession(res: LoginResponse, remember = false) {
     token.value = res.token
     user.value = res.user
-    localStorage.setItem(TOKEN_KEY, res.token)
+    localStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
+    ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, res.token)
   }
 
-  async function login(email: string, password: string, recaptchaToken?: string) {
-    const res = await authApi.login(email, password, recaptchaToken)
-    setSession(res)
+  async function login(email: string, password: string, opts: LoginOptions = {}) {
+    const res = await authApi.login(email, password, opts)
+    setSession(res, opts.remember ?? false)
     return res
   }
 
@@ -57,6 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = null
     user.value = null
     localStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
   }
 
   function hasRole(roles?: string[]) {

@@ -47,8 +47,8 @@ http.interceptors.response.use(
     if (status === 401) {
       const auth = useAuthStore()
       auth.clearSession()
-      if (router.currentRoute.value.name !== 'login') {
-        router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+      if (router.currentRoute.value.meta.public !== true) {
+        router.push({ name: 'landing', query: { redirect: router.currentRoute.value.fullPath } })
       }
     } else if (!isSilent) {
       if (status === 403) {

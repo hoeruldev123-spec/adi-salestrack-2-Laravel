@@ -33,6 +33,14 @@ const mobileOpen = ref(false)
 
 const masterOpen = ref(false)
 
+// Dashboard ("/") hanya aktif jika path persis "/", karena semua halaman
+// adalah child dari route "/" dan isActive bawaan RouterLink ikut menyala.
+// Menu lain aktif juga untuk sub-halaman (mis. /opportunities/5/edit).
+function isMenuActive(to: string): boolean {
+  if (to === '/') return route.path === '/'
+  return route.path === to || route.path.startsWith(`${to}/`)
+}
+
 const menus = computed(() => {
   const items: Array<{ label: string; key: string; to?: string; icon: unknown; children?: Array<{ label: string; to: string; icon: unknown }> }> = [
     { label: 'Dashboard', key: 'dashboard', to: '/', icon: LayoutDashboard },
@@ -91,7 +99,7 @@ watch(
 
 async function handleLogout() {
   await auth.logout()
-  router.push({ name: 'login' })
+  router.push({ name: 'landing' })
 }
 
 const displayRole = computed(() => {
@@ -139,14 +147,14 @@ const displayRole = computed(() => {
               <RouterLink
                 v-for="child in menu.children"
                 :key="child.to"
-                v-slot="{ href, navigate, isActive }"
+                v-slot="{ href, navigate }"
                 :to="child.to"
                 custom
               >
                 <a
                   :href="href"
                   class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
-                  :class="isActive
+                  :class="isMenuActive(child.to)
                     ? 'bg-slate-700 font-medium text-white'
                     : 'text-slate-400 hover:bg-slate-800 hover:text-white'"
                   @click="navigate"
@@ -159,14 +167,14 @@ const displayRole = computed(() => {
           </div>
           <RouterLink
             v-else
-            v-slot="{ href, navigate, isActive }"
+            v-slot="{ href, navigate }"
             :to="menu.to!"
             custom
           >
             <a
               :href="href"
               class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-              :class="isActive
+              :class="isMenuActive(menu.to!)
                 ? 'bg-primary-600 text-white hover:bg-primary-700'
                 : 'text-slate-300 hover:bg-slate-800 hover:text-white'"
               @click="navigate"

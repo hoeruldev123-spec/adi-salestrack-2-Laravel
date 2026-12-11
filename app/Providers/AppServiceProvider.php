@@ -38,5 +38,14 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(20)->by('login-ip:'.$request->ip())->response($tooMany),
             ];
         });
+
+        // Verifikasi reCAPTCHA (halaman sebelum login): 10x/menit per IP.
+        RateLimiter::for('captcha', fn (Request $request) => Limit::perMinute(10)
+            ->by('captcha:'.$request->ip())
+            ->response(fn (Request $request, array $headers) => ApiResponse::error(
+                'Terlalu banyak percobaan verifikasi. Coba lagi dalam '.($headers['Retry-After'] ?? 60).' detik.',
+                null,
+                429,
+            )->withHeaders($headers)));
     }
 }

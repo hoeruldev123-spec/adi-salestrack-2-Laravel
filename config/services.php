@@ -47,6 +47,8 @@ return [
         'secret_key' => env('RECAPTCHA_SECRET_KEY') ?: '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe',
         'verify_url' => env('RECAPTCHA_VERIFY_URL', 'https://www.google.com/recaptcha/api/siteverify'),
         'timeout' => (int) env('RECAPTCHA_TIMEOUT', 5),
+        // Masa berlaku tiket verifikasi (menit) antara halaman verifikasi dan login.
+        'pass_ttl' => (int) env('RECAPTCHA_PASS_TTL', 10),
     ],
 
 ];

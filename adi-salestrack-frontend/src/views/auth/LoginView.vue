@@ -5,7 +5,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { LogIn, Mail, Lock, Eye, EyeOff, TrendingUp, BarChart3, ShieldCheck } from 'lucide-vue-next'
 import type { AxiosError } from 'axios'
-import RecaptchaWidget from '@/components/common/RecaptchaWidget.vue'
+import AuthBackground from '@/components/auth/AuthBackground.vue'
+import AuthBrand from '@/components/auth/AuthBrand.vue'
+import { clearCaptchaPass, getCaptchaPass, recaptchaEnabled } from '@/utils/captchaPass'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -14,17 +16,18 @@ const router = useRouter()
 
 const email = ref('')
 const password = ref('')
+const remember = ref(false)
 const loading = ref(false)
 const showPassword = ref(false)
 const error = ref('')
-// Set VITE_RECAPTCHA_ENABLED=false bila backend memakai RECAPTCHA_ENABLED=false.
-const recaptchaEnabled = import.meta.env.VITE_RECAPTCHA_ENABLED !== 'false'
-const recaptchaToken = ref('')
-const recaptcha = ref<InstanceType<typeof RecaptchaWidget> | null>(null)
 
-function resetRecaptcha() {
-  recaptchaToken.value = ''
-  recaptcha.value?.reset()
+/** Tiket reCAPTCHA habis/ditolak: kembali ke halaman verifikasi. */
+function backToVerify() {
+  clearCaptchaPass()
+  router.replace({
+    name: 'verify',
+    query: { reason: 'expired', ...(route.query.redirect ? { redirect: route.query.redirect } : {}) },
+  })
 }
 
 async function submit() {
@@ -32,25 +35,32 @@ async function submit() {
     error.value = 'Email dan password wajib diisi'
     return
   }
-  if (recaptchaEnabled && !recaptchaToken.value) {
-    error.value = 'Silakan centang "Saya bukan robot" terlebih dahulu'
+  const captchaPass = recaptchaEnabled ? getCaptchaPass() : undefined
+  if (recaptchaEnabled && !captchaPass) {
+    backToVerify()
     return
   }
   loading.value = true
   error.value = ''
   try {
-    await auth.login(email.value, password.value, recaptchaEnabled ? recaptchaToken.value : undefined)
+    await auth.login(email.value, password.value, {
+      captchaPass: captchaPass ?? undefined,
+      remember: remember.value,
+    })
+    clearCaptchaPass()
     ui.notify('success', `Selamat datang, ${auth.user?.name}!`)
     const redirect = route.query.redirect as string | undefined
     router.push(redirect || '/')
   } catch (e) {
     const err = e as AxiosError<{ message?: string; errors?: Record<string, string[]> }>
     const data = err.response?.data
+    if (data?.errors?.captcha_pass) {
+      backToVerify()
+      return
+    }
     error.value = data?.errors
       ? Object.values(data.errors).flat().join(', ')
       : data?.message || 'Login gagal. Periksa kembali email dan password Anda'
-    // Token reCAPTCHA hanya sekali pakai: minta pengguna mencentang ulang.
-    resetRecaptcha()
   } finally {
     loading.value = false
   }
@@ -58,31 +68,13 @@ async function submit() {
 </script>
 
 <template>
-  <div class="relative min-h-screen overflow-hidden bg-slate-900">
-    <!-- Background foto lobi + overlay tipis -->
+  <AuthBackground>
     <div
-      class="absolute inset-0 bg-cover bg-[position:55%_center]"
-      style="background-image: url('/loby-all-data-international.jpeg')"
-      aria-hidden="true"
-    />
-    <div class="absolute inset-0 bg-slate-900/20" aria-hidden="true" />
-    <div
-      class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-slate-950/70 via-slate-950/25 to-transparent lg:inset-y-0 lg:left-0 lg:right-auto lg:h-auto lg:w-3/5 lg:bg-gradient-to-r lg:from-slate-950/60 lg:via-slate-950/20"
-      aria-hidden="true"
-    />
-
-    <div
-      class="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col justify-between gap-8 px-3 py-6 sm:px-8 lg:flex-row lg:items-center lg:gap-12 lg:px-12"
+      class="mx-auto flex min-h-screen w-full max-w-7xl flex-col justify-between gap-8 px-3 py-6 sm:px-8 lg:flex-row lg:items-center lg:gap-12 lg:px-12"
     >
       <!-- Sisi branding (di atas foto) -->
       <section class="flex flex-col text-white lg:min-h-[85vh] lg:max-w-lg lg:justify-between lg:py-6">
-        <div class="flex items-center gap-3">
-          <img src="/favicon.svg" alt="ADI SalesTrack" class="h-11 w-11 rounded-xl shadow-lg ring-1 ring-white/30" />
-          <div class="leading-tight [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]">
-            <p class="text-base font-semibold">ADI SalesTrack 2.0</p>
-            <p class="text-xs text-white/80">All Data International</p>
-          </div>
-        </div>
+        <AuthBrand />
 
         <div class="hidden lg:block [text-shadow:0_2px_12px_rgb(0_0_0/0.45)]">
           <h1 class="text-4xl font-bold leading-tight xl:text-5xl">
@@ -119,13 +111,16 @@ async function submit() {
       </section>
 
       <!-- Kartu form login -->
-      <section class="w-full lg:max-w-md">
+      <section class="w-full lg:max-w-sm">
         <form
           class="rounded-2xl border border-white/60 bg-white/85 shadow-2xl shadow-slate-900/30 backdrop-blur-md sm:p-8 p-5"
           @submit.prevent="submit"
         >
           <div class="mb-6">
-            <h2 class="text-2xl font-semibold text-slate-900">Selamat datang 👋</h2>
+            <h2 class="flex items-center gap-2 text-2xl font-semibold text-slate-900">
+              Selamat datang
+              <span class="wave inline-block origin-[70%_70%]" role="img" aria-label="Tangan melambai">👋</span>
+            </h2>
             <p class="mt-1 text-sm text-slate-500">Masuk ke akun Anda untuk melanjutkan.</p>
           </div>
 
@@ -172,17 +167,15 @@ async function submit() {
             </div>
           </div>
 
-          <div v-if="recaptchaEnabled" class="mb-6 flex justify-center overflow-hidden">
-            <RecaptchaWidget
-              ref="recaptcha"
-              theme="light"
-              @verify="(t) => (recaptchaToken = t)"
-              @expire="recaptchaToken = ''"
-              @error="recaptchaToken = ''"
+          <label class="mb-6 flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
+            <input
+              v-model="remember"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300 text-primary-600 accent-primary-600 focus:ring-primary-500"
             />
-          </div>
-
-          <div v-else class="mb-2" />
+            Ingat saya
+            <span class="text-xs text-slate-400">(tetap masuk 30 hari)</span>
+          </label>
 
           <button type="submit" class="btn-primary w-full !py-2.5 shadow-lg shadow-primary-600/30" :disabled="loading">
             <LogIn class="h-4 w-4" />
@@ -195,5 +188,21 @@ async function submit() {
         </p>
       </section>
     </div>
-  </div>
+  </AuthBackground>
 </template>
+
+<style scoped>
+@keyframes wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  10%, 30% { transform: rotate(14deg); }
+  20% { transform: rotate(-8deg); }
+  40% { transform: rotate(-4deg); }
+  50% { transform: rotate(10deg); }
+}
+.wave {
+  animation: wave 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave { animation: none; }
+}
+</style>
