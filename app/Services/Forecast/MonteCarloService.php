@@ -109,10 +109,10 @@ class MonteCarloService
      */
     public function simulateCombined(array $opportunities, array $monthlyRevenue, int $iterations = self::DEFAULT_ITERATIONS, int $bins = 10, ?int $seed = null, int $months = 1): array
     {
-        $this->seed($seed);
-
+        // Seed berbeda untuk tiap komponen agar deret bilangan acaknya tidak
+        // identik (bila seed sama, kedua komponen akan berkorelasi semu).
         $historical = $this->simulateHistorical($monthlyRevenue, $iterations, $bins, $seed, $months);
-        $opportunityResults = $this->simulateOpportunities($opportunities, $iterations, $seed);
+        $opportunityResults = $this->simulateOpportunities($opportunities, $iterations, $seed !== null ? $seed + 1 : null);
 
         $results = [];
         for ($i = 0; $i < $iterations; $i++) {

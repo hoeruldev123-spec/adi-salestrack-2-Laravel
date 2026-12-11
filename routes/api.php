@@ -100,6 +100,7 @@ Route::prefix('v1')->group(function () {
         Route::post('opportunities/{opportunity}/items', [OpportunityController::class, 'addItem']);
         Route::get('opportunities/{opportunity}/logs', [OpportunityController::class, 'logs']);
         Route::apiResource('opportunities.activities', ActivityController::class)->scoped();
+        Route::get('activities', [ActivityController::class, 'all'])->name('activities.all');
         Route::apiResource('activities', ActivityController::class)->except(['store', 'index']);
 
         Route::apiResource('transactions', SalesTransactionController::class)->parameters([
@@ -134,6 +135,8 @@ Route::prefix('v1')->group(function () {
             Route::get('recommendations/{recommendation}', [RecommendationController::class, 'show']);
 
             Route::post('forecasting/run', [ForecastRunController::class, 'store'])
+                ->middleware('role:ADMIN,SALES_MANAGER');
+            Route::delete('forecasting/{forecast_run}', [ForecastRunController::class, 'destroy'])
                 ->middleware('role:ADMIN,SALES_MANAGER');
         });
 

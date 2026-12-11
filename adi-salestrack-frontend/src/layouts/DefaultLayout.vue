@@ -53,7 +53,7 @@ const menus = computed(() => {
       ],
     },
     { label: 'Opportunity', key: 'opportunities', to: '/opportunities', icon: Target },
-    { label: 'Activity', key: 'activities', to: '/opportunities', icon: ActivityIcon },
+    { label: 'Activity', key: 'activities', to: '/activities', icon: ActivityIcon },
     { label: 'Transaction', key: 'transactions', to: '/transactions', icon: Receipt },
     { label: 'Analytics', key: 'analytics', to: '/analytics', icon: BarChart3 },
     {
@@ -114,7 +114,7 @@ const displayRole = computed(() => {
     >
       <div class="flex h-16 items-center justify-between border-b border-slate-800 px-5">
         <div class="flex items-center gap-2">
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-sm font-bold text-white">AS</div>
+          <img src="/favicon.svg" alt="ADI SalesTrack" class="h-8 w-8 shrink-0 rounded-lg" />
           <span class="text-base font-semibold text-white">ADI SalesTrack</span>
         </div>
         <button class="text-slate-400 hover:text-white lg:hidden" @click="mobileOpen = false">
@@ -126,7 +126,7 @@ const displayRole = computed(() => {
         <template v-for="menu in menus" :key="menu.key">
           <div v-if="menu.children" class="mb-1">
             <button
-              class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+              class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
               @click="masterOpen = !masterOpen"
             >
               <span class="flex items-center gap-3">
@@ -139,24 +139,41 @@ const displayRole = computed(() => {
               <RouterLink
                 v-for="child in menu.children"
                 :key="child.to"
+                v-slot="{ href, navigate, isActive }"
                 :to="child.to"
-                class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
-                active-class="bg-slate-800 text-white"
+                custom
               >
-                <component :is="child.icon" class="h-4 w-4" />
-                {{ child.label }}
+                <a
+                  :href="href"
+                  class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
+                  :class="isActive
+                    ? 'bg-slate-700 font-medium text-white'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'"
+                  @click="navigate"
+                >
+                  <component :is="child.icon" class="h-4 w-4" />
+                  {{ child.label }}
+                </a>
               </RouterLink>
             </div>
           </div>
           <RouterLink
             v-else
+            v-slot="{ href, navigate, isActive }"
             :to="menu.to!"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
-            active-class="bg-primary-600 text-white"
-            exact-active-class="bg-primary-600 text-white"
+            custom
           >
-            <component :is="menu.icon" class="h-4.5 w-4.5" />
-            {{ menu.label }}
+            <a
+              :href="href"
+              class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+              :class="isActive
+                ? 'bg-primary-600 text-white hover:bg-primary-700'
+                : 'text-slate-300 hover:bg-slate-800 hover:text-white'"
+              @click="navigate"
+            >
+              <component :is="menu.icon" class="h-4.5 w-4.5" />
+              {{ menu.label }}
+            </a>
           </RouterLink>
         </template>
       </nav>

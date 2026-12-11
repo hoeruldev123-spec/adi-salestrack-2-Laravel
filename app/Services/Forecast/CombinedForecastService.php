@@ -13,11 +13,18 @@ class CombinedForecastService
     ) {}
 
     /**
+     * Forecast gabungan = pendapatan run-rate historis + pipeline opportunity.
+     *
+     * Komponen historis hanya memakai transaksi yang TIDAK berasal dari
+     * opportunity (opportunity_id kosong). Pendapatan dari opportunity sudah
+     * diwakili oleh simulasi pipeline, sehingga jika ikut dihitung di komponen
+     * historis, pendapatan yang sama akan terhitung dua kali (double counting).
+     *
      * @return array<int, float>
      */
     public function simulate(ForecastRun $run, ?int $seed = null): array
     {
-        $monthly = $this->historical->monthlyRevenue($run);
+        $monthly = $this->historical->monthlyRevenue($run, excludeOpportunityRevenue: true);
         $opportunities = $this->opportunity->opportunities($run);
 
         $start = $run->forecastStart()->copy()->startOfMonth();

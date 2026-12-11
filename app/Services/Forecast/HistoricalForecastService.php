@@ -5,6 +5,8 @@ namespace App\Services\Forecast;
 use App\Enums\TransactionStatus;
 use App\Models\ForecastRun;
 use App\Models\SalesTransaction;
+use App\Support\SqlDialect;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class HistoricalForecastService
@@ -14,48 +16,85 @@ class HistoricalForecastService
     /**
      * Monthly historical revenue used as the base of the simulation.
      *
+     * Hanya data SEBELUM awal periode forecast yang dipakai, agar tidak terjadi
+     * kebocoran data (data leakage): model tidak boleh "melihat" pendapatan
+     * aktual dari periode yang sedang diramalkan.
+     *
+     * @param  bool  $excludeOpportunityRevenue  true untuk forecast COMBINED:
+     *                                            pendapatan yang berasal dari opportunity tidak dihitung di komponen
+     *                                            historis, karena pipeline opportunity sudah disimulasikan terpisah.
      * @return array<int, float>
      */
-    public function monthlyRevenue(ForecastRun $run): array
+    public function monthlyRevenue(ForecastRun $run, bool $excludeOpportunityRevenue = false): array
     {
-        $baseQuery = SalesTransaction::query()
-            ->select(DB::raw('DATE_FORMAT(transaction_date, "%Y-%m") as period'), DB::raw('SUM(total_amount) as total'))
-            ->where('status', TransactionStatus::PAID->value);
-
+        $cutoff = $run->forecastStart()->copy()->subDay()->endOfDay();
         $historicalStart = $run->historicalStart();
-        $historicalEnd = $run->historicalEnd();
+        $historicalEnd = $run->historicalEnd()->min($cutoff);
 
         // 1. Use the configured historical period when it spans at least 2 months.
-        $rangeRows = (clone $baseQuery)
-            ->whereBetween('transaction_date', [$historicalStart->toDateString(), $historicalEnd->toDateString()])
-            ->groupBy('period')
-            ->orderBy('period')
-            ->get();
+        if ($historicalStart->lte($historicalEnd)) {
+            $range = $this->monthlySeries($historicalStart, $historicalEnd, $excludeOpportunityRevenue);
 
-        if ($rangeRows->count() >= 2) {
-            return $rangeRows->pluck('total')->map(fn ($value) => (float) $value)->all();
+            if (count($range) >= 2) {
+                return $range;
+            }
         }
 
-        // 2. Otherwise (e.g. forward-looking forecast or single-month forecast period),
-        // use historical monthly revenue prior to forecast start:
-        $priorRows = (clone $baseQuery)
-            ->where('transaction_date', '<', $run->forecastStart()->toDateString())
-            ->groupBy('period')
-            ->orderBy('period')
-            ->get();
+        // 2. Otherwise use all monthly revenue available before the forecast start.
+        $earliest = $this->baseQuery($excludeOpportunityRevenue)
+            ->where('transaction_date', '<=', $cutoff->toDateString())
+            ->min('transaction_date');
 
-        if ($priorRows->count() >= 2) {
-            return $priorRows->pluck('total')->map(fn ($value) => (float) $value)->all();
+        if (! $earliest) {
+            return [];
         }
 
-        // 3. Fallback: all available historical monthly revenue
-        return (clone $baseQuery)
-            ->groupBy('period')
+        return $this->monthlySeries(Carbon::parse($earliest), $cutoff, $excludeOpportunityRevenue);
+    }
+
+    /**
+     * Pendapatan PAID per bulan antara $from dan $to (inklusif). Bulan tanpa
+     * transaksi diisi 0 agar distribusi tidak bias ke atas, dihitung dari bulan
+     * pertama yang memiliki transaksi.
+     *
+     * @return array<string, float> key "YYYY-MM"
+     */
+    public function monthlySeriesByPeriod(Carbon $from, Carbon $to, bool $excludeOpportunityRevenue = false): array
+    {
+        $period = SqlDialect::yearMonth('transaction_date');
+
+        $rows = $this->baseQuery($excludeOpportunityRevenue)
+            ->whereBetween('transaction_date', [$from->toDateString(), $to->toDateString()])
+            ->select(DB::raw("{$period} as period"), DB::raw('SUM(total_amount) as total'))
+            ->groupBy(DB::raw($period))
             ->orderBy('period')
-            ->get()
-            ->pluck('total')
+            ->pluck('total', 'period')
             ->map(fn ($value) => (float) $value)
             ->all();
+
+        if (empty($rows)) {
+            return [];
+        }
+
+        $series = [];
+        $cursor = Carbon::parse(array_key_first($rows).'-01')->startOfMonth();
+        $last = $to->copy()->startOfMonth();
+
+        while ($cursor->lte($last)) {
+            $key = $cursor->format('Y-m');
+            $series[$key] = $rows[$key] ?? 0.0;
+            $cursor->addMonth();
+        }
+
+        return $series;
+    }
+
+    /**
+     * @return array<int, float>
+     */
+    public function monthlySeries(Carbon $from, Carbon $to, bool $excludeOpportunityRevenue = false): array
+    {
+        return array_values($this->monthlySeriesByPeriod($from, $to, $excludeOpportunityRevenue));
     }
 
     /**
@@ -86,5 +125,12 @@ class HistoricalForecastService
             $results,
             $run->target_revenue !== null ? (float) $run->target_revenue : null
         );
+    }
+
+    private function baseQuery(bool $excludeOpportunityRevenue)
+    {
+        return SalesTransaction::query()
+            ->where('status', TransactionStatus::PAID->value)
+            ->when($excludeOpportunityRevenue, fn ($query) => $query->whereNull('opportunity_id'));
     }
 }

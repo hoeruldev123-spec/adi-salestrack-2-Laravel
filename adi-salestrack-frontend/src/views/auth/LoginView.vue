@@ -42,7 +42,7 @@ async function submit() {
   <div class="flex min-h-screen items-center justify-center bg-slate-900 px-4">
     <div class="w-full max-w-md">
       <div class="mb-8 text-center">
-        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-xl font-bold text-white">AS</div>
+        <img src="/favicon.svg" alt="ADI SalesTrack" class="mx-auto mb-4 h-14 w-14 rounded-2xl" />
         <h1 class="text-2xl font-semibold text-white">ADI SalesTrack 2.0</h1>
         <p class="mt-1 text-sm text-slate-400">Sales Management, Analytics & Revenue Forecasting</p>
       </div>

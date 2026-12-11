@@ -32,6 +32,27 @@ class ActivityController extends Controller
         );
     }
 
+    /**
+     * GET /activities — semua activity lintas opportunity (menu Activity).
+     */
+    public function all(Request $request)
+    {
+        $this->authorize('viewAny', Activity::class);
+
+        $filters = $request->only(['type', 'status', 'user_id', 'sales_id', 'opportunity_id', 'date_from', 'date_to', 'period', 'search', 'per_page']);
+        $activities = $this->activityService->paginateAll($filters, $request->user());
+
+        $response = ApiResponse::paginated(
+            ActivityResource::collection($activities),
+            'Activities retrieved successfully'
+        );
+
+        $payload = $response->getData(true);
+        $payload['meta']['summary'] = $this->activityService->summary($filters, $request->user());
+
+        return response()->json($payload);
+    }
+
     public function store(StoreActivityRequest $request, Opportunity $opportunity)
     {
         $activity = $this->activityService->create($opportunity, $request->validated(), $request->user());

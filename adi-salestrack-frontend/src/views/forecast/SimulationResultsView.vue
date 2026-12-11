@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   forecastsApi,
   type ForecastBreakdownItem,
@@ -19,9 +19,20 @@ import {
   Lightbulb,
   ArrowRight,
   RefreshCw,
+  CheckCircle2,
+  X,
 } from 'lucide-vue-next'
 
 const router = useRouter()
+const route = useRoute()
+
+// Run baru dari halaman "Buat Forecast Run" dikirim lewat ?run=<id>
+function queryRunId(): number | null {
+  const raw = Array.isArray(route.query.run) ? route.query.run[0] : route.query.run
+  const id = Number(raw)
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+const newRunId = ref<number | null>(queryRunId())
 const ui = useUiStore()
 const { formatRupiah, formatNumber, formatPercent } = useFormat()
 
@@ -39,6 +50,20 @@ async function loadRuns() {
   try {
     const res = await forecastsApi.list({ status: 'COMPLETED', per_page: 50 })
     runs.value = res.data || []
+    const requestedId = queryRunId()
+    if (requestedId) {
+      let requested = runs.value.find((r) => r.id === requestedId)
+      if (!requested) {
+        requested = await forecastsApi.get(requestedId).catch(() => undefined)
+        if (requested?.status === 'COMPLETED') runs.value.unshift(requested)
+        else requested = undefined
+      }
+      if (requested) {
+        selectedRunId.value = requested.id
+        return
+      }
+      newRunId.value = null
+    }
     if (runs.value.length > 0) {
       // Default to Run #2 (the 10,000 iteration Opportunity Simulation with P10 7.475M) or first run
       const targetRun = runs.value.find((r) => r.id === 2) || runs.value[0]
@@ -133,12 +158,12 @@ const categoryChart = computed(() => ({
   },
 }))
 
-onMounted(async () => {
-  await loadRuns()
-  if (selectedRunId.value) {
-    await loadRunDetails(selectedRunId.value)
-  }
+watch(selectedRunId, (id) => {
+  // Sorotan "run baru" hilang jika user memilih simulasi lain
+  if (newRunId.value && id !== newRunId.value) newRunId.value = null
 })
+
+onMounted(loadRuns)
 </script>
 
 <template>
@@ -152,7 +177,7 @@ onMounted(async () => {
           </span>
           <h1 class="text-xl font-bold text-slate-900">Hasil Simulasi Monte Carlo</h1>
           <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-            10.000 Iterasi
+            {{ formatNumber(currentRun?.simulation_count ?? 10000) }} Iterasi
           </span>
         </div>
         <p class="mt-1 text-sm text-slate-500">
@@ -176,6 +201,27 @@ onMounted(async () => {
           + Simulasi Baru
         </button>
       </div>
+    </div>
+
+    <!-- Notifikasi forecast run yang baru dibuat -->
+    <div
+      v-if="newRunId && currentRun?.id === newRunId"
+      class="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"
+    >
+      <div class="flex items-start gap-3">
+        <CheckCircle2 class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+        <div>
+          <p class="text-sm font-semibold text-emerald-900">
+            Forecast run #{{ currentRun.id }} "{{ currentRun.forecast_name || currentRun.name }}" berhasil dibuat
+          </p>
+          <p class="mt-0.5 text-xs text-emerald-700">
+            Berikut hasil simulasi Monte Carlo dari {{ formatNumber(currentRun.simulation_count) }} iterasi.
+          </p>
+        </div>
+      </div>
+      <button class="text-emerald-600 hover:text-emerald-800" title="Tutup" @click="newRunId = null">
+        <X class="h-4 w-4" />
+      </button>
     </div>
 
     <!-- Prescriptive Recommendation Announcement Banner -->

@@ -7,6 +7,7 @@ use App\Enums\TransactionStatus;
 use App\Models\Opportunity;
 use App\Models\SalesTransaction;
 use App\Models\User;
+use App\Support\SqlDialect;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -101,7 +102,7 @@ class AnalyticsService
         $periods = [];
         if ($isAll) {
             $monthly = (clone $base)
-                ->selectRaw('DATE_FORMAT(transaction_date, "%Y-%m") as period, SUM(total_amount) as total')
+                ->selectRaw(SqlDialect::yearMonth('transaction_date').' as period, SUM(total_amount) as total')
                 ->groupBy('period')
                 ->orderBy('period')
                 ->pluck('total', 'period')
@@ -120,7 +121,7 @@ class AnalyticsService
             $to = Carbon::parse($latest)->toDateString();
         } else {
             $monthly = (clone $base)
-                ->selectRaw('DATE_FORMAT(transaction_date, "%Y-%m") as period, SUM(total_amount) as total')
+                ->selectRaw(SqlDialect::yearMonth('transaction_date').' as period, SUM(total_amount) as total')
                 ->groupBy('period')
                 ->orderBy('period')
                 ->pluck('total', 'period')
@@ -219,7 +220,7 @@ class AnalyticsService
             ->select(
                 'user_id',
                 DB::raw('COUNT(*) as total_opps'),
-                DB::raw('SUM(CASE WHEN status = "WON" THEN 1 ELSE 0 END) as won_opps')
+                DB::raw("SUM(CASE WHEN status = 'WON' THEN 1 ELSE 0 END) as won_opps")
             )
             ->groupBy('user_id')
             ->get()

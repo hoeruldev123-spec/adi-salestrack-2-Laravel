@@ -11,6 +11,22 @@ export interface Activity {
   status: string
   scheduled_at?: string | null
   created_at?: string
+  opportunity?: ActivityOpportunity | null
+}
+
+export interface ActivityOpportunity {
+  id: number
+  title?: string | null
+  stage?: string | null
+  status?: string | null
+  company?: { id: number; name: string } | null
+}
+
+export interface ActivitySummary {
+  total: number
+  open: number
+  overdue: number
+  done: number
 }
 
 interface RawActivity {
@@ -24,6 +40,7 @@ interface RawActivity {
   due_date?: string | null
   status: string
   created_at?: string
+  opportunity?: ActivityOpportunity | null
 }
 
 function mapActivity(raw: RawActivity): Activity {
@@ -37,10 +54,21 @@ function mapActivity(raw: RawActivity): Activity {
     status: raw.status,
     scheduled_at: raw.activity_date ?? null,
     created_at: raw.created_at,
+    opportunity: raw.opportunity ?? null,
   }
 }
 
 export const activitiesApi = {
+  /** Semua activity lintas opportunity (menu Activity). */
+  listAll: async (params?: Record<string, unknown>) => {
+    const res = await apiList<RawActivity>('/activities', { params })
+    return {
+      data: res.data.map(mapActivity),
+      meta: res.meta,
+      summary: (res.meta?.summary as ActivitySummary | undefined) ?? null,
+    }
+  },
+  setStatus: (id: number, status: string) => apiPut<Activity>(`/activities/${id}`, { status }),
   list: async (opportunityId: number, params?: Record<string, unknown>) => {
     const res = await apiList<RawActivity>(`/opportunities/${opportunityId}/activities`, { params })
     return { data: res.data.map(mapActivity), meta: res.meta }

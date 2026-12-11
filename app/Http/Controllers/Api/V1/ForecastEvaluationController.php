@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\ForecastType;
 use App\Http\Controllers\Controller;
 use App\Models\ForecastRun;
 use App\Models\ForecastScenario;
@@ -30,12 +31,26 @@ class ForecastEvaluationController extends Controller
     {
         $this->authorize('view', $forecastRun);
 
+        $request->validate([
+            'periods' => ['sometimes', 'integer', 'between:1,24'],
+            'seed' => ['sometimes', 'integer'],
+            'method' => ['sometimes', 'in:historical,pipeline'],
+        ]);
+
+        // Default: forecast berbasis opportunity diuji dengan backtest pipeline,
+        // forecast HISTORICAL/COMBINED diuji dengan backtest deret waktu historis.
+        $method = $request->query('method')
+            ?? (in_array($forecastRun->forecast_type, [ForecastType::OPPORTUNITY->value, ForecastType::SCENARIO->value], true)
+                ? 'pipeline'
+                : 'historical');
+
+        $periods = (int) $request->query('periods', 6);
+        $seed = $request->has('seed') ? (int) $request->query('seed') : null;
+
         try {
-            $result = $this->evaluationService->historicalBacktest(
-                $forecastRun,
-                (int) ($request->query('periods', 6)),
-                $request->has('seed') ? (int) $request->query('seed') : null
-            );
+            $result = $method === 'pipeline'
+                ? $this->evaluationService->pipelineBacktest($forecastRun, $periods, $seed)
+                : $this->evaluationService->historicalBacktest($forecastRun, $periods, $seed);
         } catch (\InvalidArgumentException $e) {
             return ApiResponse::error($e->getMessage(), null, 422);
         }

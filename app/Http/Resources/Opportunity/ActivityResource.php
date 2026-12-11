@@ -16,6 +16,15 @@ class ActivityResource extends JsonResource
                 'id' => $this->user->id,
                 'name' => $this->user->name,
             ]),
+            'opportunity' => $this->whenLoaded('opportunity', fn () => $this->opportunity ? [
+                'id' => $this->opportunity->id,
+                'title' => $this->opportunity->title ?? $this->opportunity->project_name,
+                'stage' => $this->opportunity->stage,
+                'status' => $this->opportunity->status,
+                'company' => $this->opportunity->relationLoaded('company') && $this->opportunity->company
+                    ? ['id' => $this->opportunity->company->id, 'name' => $this->opportunity->company->name]
+                    : null,
+            ] : null),
             'type' => $this->type,
             'activity_type' => $this->activity_type ?? $this->type,
             'subject' => $this->subject,

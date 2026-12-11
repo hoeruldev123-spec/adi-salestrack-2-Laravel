@@ -14,8 +14,22 @@ class StageProbabilityService
      * Calculate empirical win probability per sales stage from WON and LOST
      * opportunities in the configured historical period.
      *
+     * Metode: conversion rate funnel. Untuk setiap stage S, peluang menang
+     * dihitung sebagai
+     *
+     *     P(WON | pernah mencapai S) = jumlah WON yang mencapai S
+     *                                  / jumlah opportunity tertutup yang mencapai S
+     *
+     * Opportunity dianggap "mencapai" semua stage sampai stage tertinggi yang
+     * tercatat (stage saat ini maupun riwayat stage). Opportunity WON dianggap
+     * telah melewati seluruh stage, karena deal yang menang pasti sudah sampai
+     * tahap closing. Dengan cara ini, deal LOST yang gugur di stage awal tetap
+     * ikut dihitung sebagai kegagalan di stage-stage yang sempat dilaluinya, sehingga
+     * tidak terjadi bias "stage terakhir" (survivorship bias).
+     *
      * @return array{
      *     period: array{start: string, end: string},
+     *     method: string,
      *     stages: array<string, array{
      *         stage: string, won: int, lost: int, total: int,
      *         probability: float, probability_percent: float,
@@ -45,29 +59,46 @@ class StageProbabilityService
                 'COALESCE(actual_closing_date, closing_date, expected_close_date, DATE(created_at)) BETWEEN ? AND ?',
                 [$start->toDateString(), $end->toDateString()]
             )
-            ->with(['stageHistories' => fn ($query) => $query->orderByDesc('changed_at')->orderByDesc('id')])
+            ->with('stageHistories:id,opportunity_id,previous_stage,current_stage')
             ->get(['id', 'stage', 'progress', 'probability', 'status', 'actual_closing_date', 'closing_date', 'expected_close_date', 'created_at']);
 
+        return $this->calculate($opportunities, $start->toDateString(), $end->toDateString());
+    }
+
+    /**
+     * Hitung probabilitas per stage dari kumpulan opportunity WON/LOST.
+     *
+     * @param  Collection<int, Opportunity>  $opportunities
+     */
+    public function calculate(Collection $opportunities, string $periodStart, string $periodEnd): array
+    {
+        $order = $this->stageOrder();
+        $lastIndex = count($order) - 1;
         $buckets = $this->emptyBuckets();
         $won = 0;
         $lost = 0;
 
         foreach ($opportunities as $opportunity) {
-            $stage = $this->resolveStage($opportunity);
+            $isWon = $opportunity->status === OpportunityStatus::WON->value;
+            $reachedIndex = $isWon ? $lastIndex : $this->highestStageIndex($opportunity, $order);
 
-            if (! isset($buckets[$stage])) {
-                $buckets[$stage] = $this->emptyBucket($stage);
-            }
-
-            if ($opportunity->status === OpportunityStatus::WON->value) {
-                $buckets[$stage]['won']++;
+            if ($isWon) {
                 $won++;
             } else {
-                $buckets[$stage]['lost']++;
                 $lost++;
             }
 
-            $buckets[$stage]['total']++;
+            for ($i = 0; $i <= $reachedIndex; $i++) {
+                $stage = $order[$i];
+
+                if ($isWon) {
+                    $buckets[$stage]['won']++;
+                } else {
+                    $buckets[$stage]['lost']++;
+                }
+
+                $buckets[$stage]['total']++;
+            }
         }
 
         $minimumSamples = max(1, (int) config('salestrack.forecast.min_stage_samples', 5));
@@ -106,13 +137,53 @@ class StageProbabilityService
 
         return [
             'period' => [
-                'start' => $start->toDateString(),
-                'end' => $end->toDateString(),
+                'start' => $periodStart,
+                'end' => $periodEnd,
             ],
+            'method' => 'FUNNEL_STAGE_REACHED',
             'stages' => $stages,
             'overall_win_rate' => $closedTotal > 0 ? round($won / $closedTotal, 6) : null,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function stageOrder(): array
+    {
+        return array_map(fn (OpportunityStage $stage) => $stage->value, OpportunityStage::cases());
+    }
+
+    /**
+     * Index stage tertinggi yang pernah dicapai sebuah opportunity, dilihat dari
+     * stage saat ini dan seluruh riwayat perubahan stage.
+     *
+     * @param  array<int, string>  $order
+     */
+    private function highestStageIndex(Opportunity $opportunity, array $order): int
+    {
+        $candidates = [$opportunity->stage, $opportunity->progress];
+
+        /** @var Collection<int, \App\Models\OpportunityStageHistory> $histories */
+        $histories = $opportunity->stageHistories ?? collect();
+
+        foreach ($histories as $history) {
+            $candidates[] = $history->previous_stage;
+            $candidates[] = $history->current_stage;
+        }
+
+        $highest = 0;
+
+        foreach ($candidates as $candidate) {
+            $index = array_search(strtoupper(trim((string) $candidate)), $order, true);
+
+            if ($index !== false && $index > $highest) {
+                $highest = $index;
+            }
+        }
+
+        return $highest;
     }
 
     /**
@@ -127,28 +198,6 @@ class StageProbabilityService
         }
 
         return $buckets;
-    }
-
-    /**
-     * @return array{won: int, lost: int, total: int}
-     */
-    private function emptyBucket(string $stage): array
-    {
-        return ['won' => 0, 'lost' => 0, 'total' => 0];
-    }
-
-    private function resolveStage(Opportunity $opportunity): string
-    {
-        /** @var Collection<int, \App\Models\OpportunityStageHistory> $histories */
-        $histories = $opportunity->stageHistories;
-        $latestHistory = $histories->first();
-
-        $stage = $latestHistory?->current_stage
-            ?: $opportunity->stage
-            ?: $opportunity->progress
-            ?: 'LEAD';
-
-        return strtoupper(trim((string) $stage));
     }
 
     private function fallbackProbability(string $stage): float
