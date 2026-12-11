@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseSelect from '@/components/common/BaseSelect.vue'
+import DatePicker from '@/components/common/DatePicker.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { forecastsApi, type ForecastConfiguration } from '@/api/forecasts'
@@ -243,12 +244,12 @@ onUnmounted(() => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Mulai *</label>
-              <input v-model="form.historical_start_date" type="date" class="input" />
+              <DatePicker v-model="form.historical_start_date" :max="form.historical_end_date" :clearable="false" :invalid="!!fieldErrors.historical_start_date" />
               <p v-if="fieldErrors.historical_start_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.historical_start_date }}</p>
             </div>
             <div>
               <label class="label">Selesai *</label>
-              <input v-model="form.historical_end_date" type="date" class="input" />
+              <DatePicker v-model="form.historical_end_date" :min="form.historical_start_date" :clearable="false" :invalid="!!fieldErrors.historical_end_date" />
               <p v-if="fieldErrors.historical_end_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.historical_end_date }}</p>
             </div>
           </div>
@@ -259,12 +260,12 @@ onUnmounted(() => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Mulai *</label>
-              <input v-model="form.forecast_start_date" type="date" class="input" />
+              <DatePicker v-model="form.forecast_start_date" :max="form.forecast_end_date" :clearable="false" :invalid="!!fieldErrors.forecast_start_date" />
               <p v-if="fieldErrors.forecast_start_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.forecast_start_date }}</p>
             </div>
             <div>
               <label class="label">Selesai *</label>
-              <input v-model="form.forecast_end_date" type="date" class="input" />
+              <DatePicker v-model="form.forecast_end_date" :min="form.forecast_start_date" :clearable="false" :invalid="!!fieldErrors.forecast_end_date" />
               <p v-if="fieldErrors.forecast_end_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.forecast_end_date }}</p>
             </div>
           </div>

@@ -10,6 +10,7 @@ import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { ACTIVITY_STATUSES, ACTIVITY_TYPES, badgeColor } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
+import DatePicker from '@/components/common/DatePicker.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import {
@@ -343,7 +344,7 @@ onMounted(load)
         </div>
         <div>
           <label class="label">Jadwal</label>
-          <input v-model="actForm.scheduled_at" type="date" class="input" />
+          <DatePicker v-model="actForm.scheduled_at" placeholder="Tanpa jadwal" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" class="btn-secondary" @click="activityModal = false">Batal</button>

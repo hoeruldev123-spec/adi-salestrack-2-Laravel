@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseSelect from '@/components/common/BaseSelect.vue'
+import DatePicker from '@/components/common/DatePicker.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { transactionsApi, type TransactionItem } from '@/api/transactions'
@@ -118,7 +119,7 @@ onMounted(async () => {
             </div>
             <div>
               <label class="label">Tanggal *</label>
-              <input v-model="form.transaction_date" type="date" class="input" />
+              <DatePicker v-model="form.transaction_date" :clearable="false" :invalid="!!fieldErrors.transaction_date" />
               <p v-if="fieldErrors.transaction_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.transaction_date }}</p>
             </div>
           </div>

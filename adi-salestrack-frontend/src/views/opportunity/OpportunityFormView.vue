@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseSelect from '@/components/common/BaseSelect.vue'
+import DatePicker from '@/components/common/DatePicker.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { opportunitiesApi, type OpportunityItem } from '@/api/opportunities'
@@ -260,7 +261,7 @@ onMounted(async () => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Expected Close Date</label>
-              <input v-model="form.expected_close_date" type="date" class="input" />
+              <DatePicker v-model="form.expected_close_date" placeholder="Pilih tanggal close" :invalid="!!fieldErrors.expected_close_date" />
               <p v-if="fieldErrors.expected_close_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.expected_close_date }}</p>
             </div>
             <div>

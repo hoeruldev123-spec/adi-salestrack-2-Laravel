@@ -10,6 +10,7 @@ import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { BILLING_PERIODS, PRICING_TYPES } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
+import DatePicker from '@/components/common/DatePicker.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -197,11 +198,11 @@ onMounted(async () => {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label">Berlaku Dari</label>
-            <input v-model="form.effective_date" type="date" class="input" />
+            <DatePicker v-model="form.effective_date" :max="form.expiry_date" />
           </div>
           <div>
             <label class="label">Berlaku Sampai</label>
-            <input v-model="form.expiry_date" type="date" class="input" />
+            <DatePicker v-model="form.expiry_date" :min="form.effective_date" placeholder="Tanpa batas" :invalid="!!fieldErrors.expiry_date" />
             <p v-if="fieldErrors.expiry_date" class="mt-1 text-xs text-red-600">{{ fieldErrors.expiry_date }}</p>
           </div>
         </div>
