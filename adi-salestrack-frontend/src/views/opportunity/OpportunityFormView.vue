@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { opportunitiesApi, type OpportunityItem } from '@/api/opportunities'
@@ -141,10 +142,10 @@ async function save() {
     }
     if (isEdit.value) {
       await opportunitiesApi.update(opportunityId.value, payload)
-      ui.notify('success', 'Opportunity berhasil diperbarui')
+      ui.celebrate('update', 'Opportunity berhasil diperbarui')
     } else {
       await opportunitiesApi.create(payload)
-      ui.notify('success', 'Opportunity berhasil dibuat')
+      ui.celebrate('create', 'Opportunity berhasil dibuat')
     }
     router.push(isEdit.value ? `/opportunities/${opportunityId.value}` : '/opportunities')
   } catch (e) {
@@ -199,18 +200,12 @@ onMounted(async () => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Company *</label>
-              <select v-model="form.company_id" class="input" @change="onCompanyChange">
-                <option :value="null">Pilih company</option>
-                <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
-              </select>
+              <BaseSelect v-model="form.company_id" :options="companies.map((c) => ({ value: c.id, label: c.name }))" placeholder="Pilih company" :invalid="!!fieldErrors.company_id" @change="onCompanyChange" />
               <p v-if="fieldErrors.company_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.company_id }}</p>
             </div>
             <div>
               <label class="label">Sales Owner *</label>
-              <select v-model="form.sales_id" class="input">
-                <option :value="null">Pilih sales</option>
-                <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
-              </select>
+              <BaseSelect v-model="form.sales_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" placeholder="Pilih sales" :invalid="!!fieldErrors.sales_id" />
               <p v-if="fieldErrors.sales_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.sales_id }}</p>
             </div>
           </div>
@@ -218,16 +213,11 @@ onMounted(async () => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Principal</label>
-              <select v-model="form.principal_id" class="input">
-                <option :value="null">Pilih principal</option>
-                <option v-for="p in principals" :key="p.id" :value="p.id">{{ p.name }}</option>
-              </select>
+              <BaseSelect v-model="form.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" placeholder="Pilih principal" />
             </div>
             <div>
               <label class="label">Sumber</label>
-              <select v-model="form.source" class="input">
-                <option v-for="s in OPPORTUNITY_SOURCES" :key="s" :value="s">{{ s }}</option>
-              </select>
+              <BaseSelect v-model="form.source" :options="OPPORTUNITY_SOURCES" />
             </div>
           </div>
 
@@ -243,11 +233,7 @@ onMounted(async () => {
             </div>
             <div>
               <label class="label">Tipe Lisensi</label>
-              <select v-model="form.license_type" class="input">
-                <option value="New">New</option>
-                <option value="Renewal">Renewal</option>
-                <option value="Expansion">Expansion</option>
-              </select>
+              <BaseSelect v-model="form.license_type" :options="['New', 'Renewal', 'Expansion']" />
             </div>
             <div>
               <label class="label">Deal Registration</label>
@@ -263,9 +249,7 @@ onMounted(async () => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Stage</label>
-              <select v-model="form.stage" class="input" @change="onStageChange">
-                <option v-for="s in OPPORTUNITY_STAGES" :key="s" :value="s">{{ s }}</option>
-              </select>
+              <BaseSelect v-model="form.stage" :options="OPPORTUNITY_STAGES" @change="onStageChange" />
             </div>
             <div>
               <label class="label">Probability (%)</label>
@@ -308,10 +292,7 @@ onMounted(async () => {
                 <tbody>
                   <tr v-for="(item, idx) in form.items" :key="idx">
                     <td>
-                      <select v-model="item.product_id" class="input !py-1.5 text-xs" @change="recalcItem(item)">
-                        <option :value="null">Pilih product</option>
-                        <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} — {{ formatRupiah(p.price) }}</option>
-                      </select>
+                      <BaseSelect v-model="item.product_id" :options="products.map((p) => ({ value: p.id, label: p.name, hint: formatRupiah(p.price) }))" placeholder="Pilih product" size="sm" width="w-full min-w-[11rem]" @change="recalcItem(item)" />
                     </td>
                     <td>
                       <input v-model.number="item.quantity" type="number" min="1" class="input !py-1.5 text-xs" @change="recalcItem(item)" />

@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { ACTIVITY_STATUSES, ACTIVITY_TYPES, badgeColor } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import {
@@ -80,7 +81,7 @@ async function remove() {
   if (!ok) return
   try {
     await opportunitiesApi.remove(id)
-    ui.notify('success', 'Opportunity dihapus')
+    ui.celebrate('delete', 'Opportunity telah dihapus.')
     router.push('/opportunities')
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -133,10 +134,10 @@ async function saveActivity() {
     }
     if (editingActivity.value) {
       await activitiesApi.update(id, editingActivity.value.id, payload)
-      ui.notify('success', 'Activity diperbarui')
+      ui.celebrate('update', 'Activity diperbarui')
     } else {
       await activitiesApi.create(id, payload)
-      ui.notify('success', 'Activity dibuat')
+      ui.celebrate('create', 'Activity dibuat')
     }
     activityModal.value = false
     activities.value = await activitiesApi.list(id).then((r) => r.data)
@@ -156,7 +157,7 @@ async function removeActivity(a: Activity) {
   if (!ok) return
   try {
     await activitiesApi.remove(id, a.id)
-    ui.notify('success', 'Activity dihapus')
+    ui.celebrate('delete', 'Activity telah dihapus.')
     activities.value = await activitiesApi.list(id).then((r) => r.data)
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -324,15 +325,11 @@ onMounted(load)
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label">Tipe *</label>
-            <select v-model="actForm.type" class="input">
-              <option v-for="t in ACTIVITY_TYPES" :key="t" :value="t">{{ t }}</option>
-            </select>
+            <BaseSelect v-model="actForm.type" :options="ACTIVITY_TYPES" />
           </div>
           <div>
             <label class="label">Status</label>
-            <select v-model="actForm.status" class="input">
-              <option v-for="s in ACTIVITY_STATUSES" :key="s" :value="s">{{ s }}</option>
-            </select>
+            <BaseSelect v-model="actForm.status" :options="ACTIVITY_STATUSES" />
           </div>
         </div>
         <div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { transactionsApi, type TransactionItem } from '@/api/transactions'
@@ -72,7 +73,7 @@ async function save() {
       total_amount: total.value,
       items: form.items,
     })
-    ui.notify('success', 'Transaction berhasil dibuat')
+    ui.celebrate('create', 'Transaction berhasil dibuat')
     router.push('/transactions')
   } catch (e) {
     for (const f of ['opportunity_id', 'transaction_date', 'status', 'total_amount', 'items']) {
@@ -112,12 +113,7 @@ onMounted(async () => {
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Opportunity *</label>
-              <select v-model="form.opportunity_id" class="input" @change="onOpportunityChange">
-                <option :value="null">Pilih opportunity</option>
-                <option v-for="o in opportunities" :key="o.id" :value="o.id">
-                  {{ o.title }} ({{ formatRupiah(o.value) }})
-                </option>
-              </select>
+              <BaseSelect v-model="form.opportunity_id" :options="opportunities.map((o) => ({ value: o.id, label: o.title, hint: formatRupiah(o.value) }))" placeholder="Pilih opportunity" :invalid="!!fieldErrors.opportunity_id" @change="onOpportunityChange" />
               <p v-if="fieldErrors.opportunity_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.opportunity_id }}</p>
             </div>
             <div>
@@ -129,9 +125,7 @@ onMounted(async () => {
 
           <div>
             <label class="label">Status</label>
-            <select v-model="form.status" class="input !w-48">
-              <option v-for="s in TRANSACTION_STATUSES" :key="s" :value="s">{{ s }}</option>
-            </select>
+            <BaseSelect v-model="form.status" :options="TRANSACTION_STATUSES" width="w-48" />
           </div>
 
           <div>
@@ -156,10 +150,7 @@ onMounted(async () => {
                 <tbody>
                   <tr v-for="(item, idx) in form.items" :key="idx">
                     <td>
-                      <select v-model="item.product_id" class="input !py-1.5 text-xs" @change="recalcItem(item)">
-                        <option :value="null">Pilih product</option>
-                        <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} — {{ formatRupiah(p.price) }}</option>
-                      </select>
+                      <BaseSelect v-model="item.product_id" :options="products.map((p) => ({ value: p.id, label: p.name, hint: formatRupiah(p.price) }))" placeholder="Pilih product" size="sm" width="w-full min-w-[11rem]" @change="recalcItem(item)" />
                     </td>
                     <td><input v-model.number="item.quantity" type="number" min="1" class="input !py-1.5 text-xs" @change="recalcItem(item)" /></td>
                     <td><input v-model.number="item.unit_price" type="number" min="0" class="input !py-1.5 text-xs" @change="recalcItem(item)" /></td>

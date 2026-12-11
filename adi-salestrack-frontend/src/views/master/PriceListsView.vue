@@ -9,6 +9,7 @@ import { usePermissions } from '@/composables/usePermissions'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { BILLING_PERIODS, PRICING_TYPES } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -100,10 +101,10 @@ async function save() {
     }
     if (editing.value) {
       await priceListsApi.update(editing.value.id, payload)
-      ui.notify('success', 'Price list berhasil diperbarui')
+      ui.celebrate('update', 'Price list berhasil diperbarui')
     } else {
       await priceListsApi.create(payload)
-      ui.notify('success', 'Price list berhasil dibuat')
+      ui.celebrate('create', 'Price list berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -123,7 +124,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await priceListsApi.remove(row.id as number)
-    ui.notify('success', 'Price list dihapus')
+    ui.celebrate('delete', 'Price list telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -169,24 +170,17 @@ onMounted(async () => {
       <form class="space-y-4" @submit.prevent="save">
         <div>
           <label class="label">Produk *</label>
-          <select v-model="form.product_id" class="input">
-            <option :value="null">Pilih produk</option>
-            <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
+          <BaseSelect v-model="form.product_id" :options="products.map((p) => ({ value: p.id, label: p.name }))" placeholder="Pilih produk" :invalid="!!fieldErrors.product_id" />
           <p v-if="fieldErrors.product_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.product_id }}</p>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label">Tipe Harga</label>
-            <select v-model="form.pricing_type" class="input">
-              <option v-for="t in PRICING_TYPES" :key="t" :value="t">{{ t }}</option>
-            </select>
+            <BaseSelect v-model="form.pricing_type" :options="PRICING_TYPES" />
           </div>
           <div>
             <label class="label">Periode Billing</label>
-            <select v-model="form.billing_period" class="input">
-              <option v-for="b in BILLING_PERIODS" :key="b" :value="b">{{ b }}</option>
-            </select>
+            <BaseSelect v-model="form.billing_period" :options="BILLING_PERIODS" />
           </div>
         </div>
         <div class="grid grid-cols-3 gap-4">

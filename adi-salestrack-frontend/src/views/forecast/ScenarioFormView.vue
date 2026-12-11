@@ -42,7 +42,7 @@ async function save() {
       revenue_adjustment: form.revenue_adjustment,
       target_revenue: form.target_revenue,
     })
-    ui.notify('success', 'Scenario berhasil dibuat')
+    ui.celebrate('create', 'Scenario berhasil dibuat')
     router.push({ name: 'forecast-detail', params: { id: runId } })
   } catch (e) {
     for (const f of ['name', 'win_rate_adjustment', 'revenue_adjustment', 'target_revenue']) {

@@ -154,7 +154,7 @@ async function removeRun() {
   if (!ok) return
   try {
     await forecastsApi.remove(runId)
-    ui.notify('success', 'Forecast dihapus')
+    ui.celebrate('delete', 'Forecast telah dihapus.')
     router.push('/forecasts')
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -166,7 +166,7 @@ async function removeScenario(scenarioId: number, name: string) {
   if (!ok) return
   try {
     await forecastStore.removeScenario(runId, scenarioId)
-    ui.notify('success', 'Scenario dihapus')
+    ui.celebrate('delete', 'Scenario telah dihapus.')
     loadScenarios()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))

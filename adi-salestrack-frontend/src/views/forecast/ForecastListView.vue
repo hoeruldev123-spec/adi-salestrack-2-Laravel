@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getApiErrorMessage } from '@/utils/form'
 import { FORECAST_RUN_STATUSES, FORECAST_TYPES } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -57,7 +58,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await forecastsApi.remove(row.id as number)
-    ui.notify('success', 'Forecast run dihapus')
+    ui.celebrate('delete', 'Forecast run telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -85,17 +86,11 @@ onMounted(() => page.load())
       <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari nama run..." @search="page.load()" />
       <div>
         <label class="label">Tipe</label>
-        <select v-model="filters.forecast_type" class="input !w-44">
-          <option :value="undefined">Semua Tipe</option>
-          <option v-for="t in FORECAST_TYPES" :key="t" :value="t">{{ t }}</option>
-        </select>
+        <BaseSelect v-model="filters.forecast_type" :options="FORECAST_TYPES" all-label="Semua Tipe" width="w-44" />
       </div>
       <div>
         <label class="label">Status</label>
-        <select v-model="filters.status" class="input !w-44">
-          <option :value="undefined">Semua Status</option>
-          <option v-for="s in FORECAST_RUN_STATUSES" :key="s" :value="s">{{ s }}</option>
-        </select>
+        <BaseSelect v-model="filters.status" :options="FORECAST_RUN_STATUSES" all-label="Semua Status" width="w-44" />
       </div>
       <button v-if="auth.isAdmin || auth.isSalesManager" class="btn-primary" @click="router.push('/forecasts/new')">
         + Buat Forecast Run

@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getApiErrorMessage } from '@/utils/form'
 import { OPPORTUNITY_STAGES, OPPORTUNITY_STATUSES, AVAILABLE_YEARS } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -93,7 +94,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await opportunitiesApi.remove(row.id as number)
-    ui.notify('success', 'Opportunity dihapus')
+    ui.celebrate('delete', 'Opportunity telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -129,45 +130,27 @@ onMounted(async () => {
       <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari judul/klien..." @search="page.load()" />
       <div>
         <label class="label">Tahun</label>
-        <select v-model="filters.year" class="input !w-36">
-          <option :value="undefined">Semua Periode</option>
-          <option v-for="y in AVAILABLE_YEARS" :key="y" :value="y">{{ y }}</option>
-        </select>
+        <BaseSelect v-model="filters.year" :options="AVAILABLE_YEARS" all-label="Semua Periode" width="w-36" />
       </div>
       <div>
         <label class="label">Stage</label>
-        <select v-model="filters.stage" class="input !w-40">
-          <option :value="undefined">Semua Stage</option>
-          <option v-for="s in OPPORTUNITY_STAGES" :key="s" :value="s">{{ s }}</option>
-        </select>
+        <BaseSelect v-model="filters.stage" :options="OPPORTUNITY_STAGES" all-label="Semua Stage" width="w-40" />
       </div>
       <div>
         <label class="label">Status</label>
-        <select v-model="filters.status" class="input !w-36">
-          <option :value="undefined">Semua Status</option>
-          <option v-for="s in OPPORTUNITY_STATUSES" :key="s" :value="s">{{ s }}</option>
-        </select>
+        <BaseSelect v-model="filters.status" :options="OPPORTUNITY_STATUSES" all-label="Semua Status" width="w-36" />
       </div>
       <div v-if="auth.isAdmin || auth.isSalesManager || auth.isManagement">
         <label class="label">Sales</label>
-        <select v-model="filters.sales_id" class="input !w-44">
-          <option :value="undefined">Semua Sales</option>
-          <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.sales_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" all-label="Semua Sales" width="w-44" />
       </div>
       <div>
         <label class="label">Principal</label>
-        <select v-model="filters.principal_id" class="input !w-40">
-          <option :value="undefined">Semua Principal</option>
-          <option v-for="p in principals" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" all-label="Semua Principal" width="w-40" />
       </div>
       <div>
         <label class="label">Kategori</label>
-        <select v-model="filters.category_id" class="input !w-44">
-          <option :value="undefined">Semua Kategori</option>
-          <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.category_id" :options="categories.map((c) => ({ value: c.id, label: c.name }))" all-label="Semua Kategori" width="w-44" />
       </div>
       <button
         v-if="auth.isAdmin || auth.isSales || auth.isSalesManager"

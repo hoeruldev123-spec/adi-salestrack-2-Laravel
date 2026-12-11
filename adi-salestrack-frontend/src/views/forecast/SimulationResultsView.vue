@@ -11,6 +11,7 @@ import {
 } from '@/api/forecasts'
 import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import DistributionChart from '@/components/forecast/DistributionChart.vue'
 import PercentileTable from '@/components/forecast/PercentileTable.vue'
@@ -205,11 +206,13 @@ onMounted(loadRuns)
       <div class="flex flex-wrap items-center gap-2.5">
         <div class="flex items-center gap-2">
           <label class="text-xs font-medium text-slate-500">Pilih Simulasi:</label>
-          <select v-model.number="selectedRunId" class="input !w-72 font-medium">
-            <option v-for="run in runs" :key="run.id" :value="run.id">
-              #{{ run.id }} - {{ run.forecast_name || run.name }}
-            </option>
-          </select>
+          <BaseSelect
+            v-model="selectedRunId"
+            :options="runs.map((run) => ({ value: run.id, label: `#${run.id} - ${run.forecast_name || run.name}` }))"
+            placeholder="Pilih simulasi"
+            width="w-72"
+            aria-label="Pilih simulasi"
+          />
         </div>
         <button class="btn-secondary text-xs" @click="loadRunDetails(selectedRunId!)" title="Muat ulang">
           <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />

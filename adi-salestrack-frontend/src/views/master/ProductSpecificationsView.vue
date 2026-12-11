@@ -5,6 +5,7 @@ import { useUiStore } from '@/stores/ui'
 import { usePermissions } from '@/composables/usePermissions'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import BaseModal from '@/components/common/BaseModal.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
@@ -78,10 +79,10 @@ async function save() {
   try {
     if (editing.value) {
       await productsApi.updateSpecification(editing.value.id, { ...form })
-      ui.notify('success', 'Spesifikasi berhasil diperbarui')
+      ui.celebrate('update', 'Spesifikasi berhasil diperbarui')
     } else {
       await productsApi.createSpecification(selectedProductId.value, { ...form })
-      ui.notify('success', 'Spesifikasi berhasil ditambahkan')
+      ui.celebrate('create', 'Spesifikasi berhasil ditambahkan')
     }
     modalOpen.value = false
     await loadSpecs()
@@ -101,7 +102,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await productsApi.removeSpecification(row.id as number)
-    ui.notify('success', 'Spesifikasi dihapus')
+    ui.celebrate('delete', 'Spesifikasi telah dihapus.')
     await loadSpecs()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -121,10 +122,7 @@ onMounted(async () => {
     <div class="flex flex-wrap items-end gap-3">
       <div>
         <label class="label">Produk</label>
-        <select v-model.number="selectedProductId" class="input !w-72">
-          <option :value="null">Pilih produk</option>
-          <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <BaseSelect v-model="selectedProductId" :options="products.map((p) => ({ value: p.id, label: p.name }))" placeholder="Pilih produk" width="w-72" />
       </div>
       <SearchInput v-model="search" class="w-full max-w-xs" placeholder="Cari spesifikasi..." @search="loadSpecs" />
       <button v-if="canManageMaster" class="btn-primary" @click="openCreate">+ Tambah Spesifikasi</button>

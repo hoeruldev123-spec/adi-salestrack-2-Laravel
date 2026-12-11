@@ -51,10 +51,10 @@ async function save() {
   try {
     if (editing.value) {
       await productCategoriesApi.update(editing.value.id, { ...form })
-      ui.notify('success', 'Kategori berhasil diperbarui')
+      ui.celebrate('update', 'Kategori berhasil diperbarui')
     } else {
       await productCategoriesApi.create({ ...form })
-      ui.notify('success', 'Kategori berhasil dibuat')
+      ui.celebrate('create', 'Kategori berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -74,7 +74,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await productCategoriesApi.remove(row.id as number)
-    ui.notify('success', 'Kategori dihapus')
+    ui.celebrate('delete', 'Kategori telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))

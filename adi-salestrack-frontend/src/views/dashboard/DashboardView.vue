@@ -16,6 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { AVAILABLE_YEARS } from '@/constants'
 import BaseChart from '@/components/charts/BaseChart.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import KpiCard from '@/components/analytics/KpiCard.vue'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import type { DashboardData } from '@/api/analytics'
@@ -107,14 +108,13 @@ onMounted(load)
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-lg font-semibold text-slate-900">Halo, {{ auth.user?.name?.split(' ')[0] }}!</h2>
-        <p class="text-sm text-slate-500">Ringkasan performa penjualan Anda.</p>
+        <p class="text-sm text-slate-500">
+          {{ auth.isSales ? 'Ringkasan performa penjualan Anda.' : 'Ringkasan performa penjualan semua team sales.' }}
+        </p>
       </div>
       <div class="flex items-center gap-2">
         <label class="text-sm font-medium text-slate-700">Periode:</label>
-        <select v-model="year" class="input !w-44" @change="load">
-          <option value="ALL">Semua Periode</option>
-          <option v-for="y in AVAILABLE_YEARS" :key="y" :value="y">{{ y }}</option>
-        </select>
+        <BaseSelect v-model="year" :options="AVAILABLE_YEARS" all-label="Semua Periode" all-value="ALL" width="w-44" @change="load" />
       </div>
     </div>
 

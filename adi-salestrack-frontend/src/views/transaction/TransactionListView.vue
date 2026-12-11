@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getApiErrorMessage } from '@/utils/form'
 import { TRANSACTION_STATUSES, AVAILABLE_YEARS } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -81,7 +82,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await transactionsApi.remove(row.id as number)
-    ui.notify('success', 'Transaction dihapus')
+    ui.celebrate('delete', 'Transaction telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -115,31 +116,19 @@ onMounted(async () => {
       <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari nomor/opportunity/klien..." @search="page.load()" />
       <div>
         <label class="label">Tahun</label>
-        <select v-model="filters.year" class="input !w-36">
-          <option :value="undefined">Semua Periode</option>
-          <option v-for="y in AVAILABLE_YEARS" :key="y" :value="y">{{ y }}</option>
-        </select>
+        <BaseSelect v-model="filters.year" :options="AVAILABLE_YEARS" all-label="Semua Periode" width="w-36" />
       </div>
       <div>
         <label class="label">Status</label>
-        <select v-model="filters.status" class="input !w-40">
-          <option :value="undefined">Semua Status</option>
-          <option v-for="s in TRANSACTION_STATUSES" :key="s" :value="s">{{ s }}</option>
-        </select>
+        <BaseSelect v-model="filters.status" :options="TRANSACTION_STATUSES" all-label="Semua Status" width="w-40" />
       </div>
       <div v-if="auth.isAdmin || auth.isSalesManager || auth.isManagement">
         <label class="label">Sales</label>
-        <select v-model="filters.sales_id" class="input !w-44">
-          <option :value="undefined">Semua Sales</option>
-          <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.sales_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" all-label="Semua Sales" width="w-44" />
       </div>
       <div>
         <label class="label">Principal</label>
-        <select v-model="filters.principal_id" class="input !w-44">
-          <option :value="undefined">Semua Principal</option>
-          <option v-for="p in principals" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" all-label="Semua Principal" width="w-44" />
       </div>
       <button
         v-if="auth.isAdmin || auth.isSales || auth.isSalesManager"

@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getApiErrorMessage } from '@/utils/form'
 import { ACTIVITY_STATUSES, ACTIVITY_TYPES, badgeColor } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -175,24 +176,15 @@ onMounted(async () => {
       <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari subjek/opportunity..." @search="page.load()" />
       <div>
         <label class="label">Tipe</label>
-        <select v-model="filters.type" class="input !w-36">
-          <option :value="undefined">Semua Tipe</option>
-          <option v-for="t in ACTIVITY_TYPES" :key="t" :value="t">{{ typeLabels[t] ?? t }}</option>
-        </select>
+        <BaseSelect v-model="filters.type" :options="ACTIVITY_TYPES.map((t) => ({ value: t, label: typeLabels[t] ?? t }))" all-label="Semua Tipe" width="w-36" />
       </div>
       <div>
         <label class="label">Status</label>
-        <select v-model="filters.status" class="input !w-36">
-          <option :value="undefined">Semua Status</option>
-          <option v-for="s in ACTIVITY_STATUSES" :key="s" :value="s">{{ s }}</option>
-        </select>
+        <BaseSelect v-model="filters.status" :options="ACTIVITY_STATUSES" all-label="Semua Status" width="w-36" />
       </div>
       <div v-if="canViewAll">
         <label class="label">Sales</label>
-        <select v-model="filters.user_id" class="input !w-44">
-          <option :value="undefined">Semua Sales</option>
-          <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.user_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" all-label="Semua Sales" width="w-44" />
       </div>
       <div class="ml-auto flex rounded-lg border border-slate-200 bg-white p-0.5">
         <button

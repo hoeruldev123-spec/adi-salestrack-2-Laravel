@@ -9,6 +9,7 @@ import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { PRODUCT_TYPES } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -94,10 +95,10 @@ async function save() {
     const payload = { ...form, principal_id: form.principal_id || null, category_id: form.category_id || null }
     if (editing.value) {
       await productsApi.update(editing.value.id, payload)
-      ui.notify('success', 'Product berhasil diperbarui')
+      ui.celebrate('update', 'Product berhasil diperbarui')
     } else {
       await productsApi.create(payload)
-      ui.notify('success', 'Product berhasil dibuat')
+      ui.celebrate('create', 'Product berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -117,7 +118,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await productsApi.remove(row.id as number)
-    ui.notify('success', 'Product dihapus')
+    ui.celebrate('delete', 'Product telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -168,18 +169,12 @@ onMounted(async () => {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label">Principal *</label>
-            <select v-model="form.principal_id" class="input">
-              <option :value="null">Pilih Principal</option>
-              <option v-for="p in principals" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
+            <BaseSelect v-model="form.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" placeholder="Pilih Principal" :invalid="!!fieldErrors.principal_id" />
             <p v-if="fieldErrors.principal_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.principal_id }}</p>
           </div>
           <div>
             <label class="label">Kategori</label>
-            <select v-model="form.category_id" class="input">
-              <option :value="null">Tanpa Kategori</option>
-              <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
+            <BaseSelect v-model="form.category_id" :options="categories.map((c) => ({ value: c.id, label: c.name }))" all-label="Tanpa Kategori" :all-value="null" :invalid="!!fieldErrors.category_id" />
             <p v-if="fieldErrors.category_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.category_id }}</p>
           </div>
         </div>
@@ -190,9 +185,7 @@ onMounted(async () => {
           </div>
           <div>
             <label class="label">Tipe Produk</label>
-            <select v-model="form.product_type" class="input">
-              <option v-for="t in PRODUCT_TYPES" :key="t" :value="t">{{ t }}</option>
-            </select>
+            <BaseSelect v-model="form.product_type" :options="PRODUCT_TYPES" />
           </div>
           <div>
             <label class="label">Satuan</label>

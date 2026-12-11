@@ -69,10 +69,10 @@ async function save() {
   try {
     if (editing.value) {
       await principalsApi.update(editing.value.id, { ...form })
-      ui.notify('success', 'Principal berhasil diperbarui')
+      ui.celebrate('update', 'Principal berhasil diperbarui')
     } else {
       await principalsApi.create({ ...form })
-      ui.notify('success', 'Principal berhasil dibuat')
+      ui.celebrate('create', 'Principal berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -92,7 +92,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await principalsApi.remove(row.id as number)
-    ui.notify('success', 'Principal dihapus')
+    ui.celebrate('delete', 'Principal telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))

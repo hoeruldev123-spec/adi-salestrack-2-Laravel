@@ -7,6 +7,7 @@ import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { ENTITY_STATUSES } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -68,10 +69,10 @@ async function save() {
   try {
     if (editing.value) {
       await companiesApi.update(editing.value.id, { ...form })
-      ui.notify('success', 'Company berhasil diperbarui')
+      ui.celebrate('update', 'Company berhasil diperbarui')
     } else {
       await companiesApi.create({ ...form })
-      ui.notify('success', 'Company berhasil dibuat')
+      ui.celebrate('create', 'Company berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -91,7 +92,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await companiesApi.remove(row.id as number)
-    ui.notify('success', 'Company dihapus')
+    ui.celebrate('delete', 'Company telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -158,9 +159,7 @@ onMounted(() => page.load())
         </div>
         <div>
           <label class="label">Status</label>
-          <select v-model="form.status" class="input">
-            <option v-for="s in ENTITY_STATUSES" :key="s" :value="s">{{ s }}</option>
-          </select>
+          <BaseSelect v-model="form.status" :options="ENTITY_STATUSES" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" class="btn-secondary" @click="modalOpen = false">Batal</button>

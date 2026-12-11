@@ -169,10 +169,13 @@ async function handleLogout() {
     message: 'Apakah Anda yakin ingin keluar? Anda perlu login kembali untuk mengakses ADI SalesTrack.',
     confirmLabel: 'Ya, Keluar',
     danger: true,
+    variant: 'logout',
   })
   if (!ok) return
+  const name = auth.user?.name
   await auth.logout()
   router.push({ name: 'landing' })
+  ui.celebrate('logout', name ? `Terima kasih, ${name}. Anda telah keluar dengan aman.` : 'Anda telah keluar dengan aman.')
 }
 
 const displayRole = computed(() => {

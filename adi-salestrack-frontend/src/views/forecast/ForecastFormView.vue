@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { forecastsApi, type ForecastConfiguration } from '@/api/forecasts'
@@ -218,26 +219,19 @@ onUnmounted(() => {
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="label">Tipe Forecast *</label>
-            <select v-model="form.forecast_type" class="input">
-              <option v-for="t in FORECAST_TYPES" :key="t" :value="t">{{ t }}</option>
-            </select>
+            <BaseSelect v-model="form.forecast_type" :options="FORECAST_TYPES" :invalid="!!fieldErrors.forecast_type" />
             <p v-if="fieldErrors.forecast_type" class="mt-1 text-xs text-red-600">{{ fieldErrors.forecast_type }}</p>
           </div>
           <div>
             <label class="label">Revenue Category</label>
-            <select v-model="form.revenue_category" class="input">
-              <option v-for="c in configuration?.revenue_categories ?? ['ALL']" :key="c" :value="c">{{ c }}</option>
-            </select>
+            <BaseSelect v-model="form.revenue_category" :options="configuration?.revenue_categories ?? ['ALL']" :invalid="!!fieldErrors.revenue_category" />
             <p v-if="fieldErrors.revenue_category" class="mt-1 text-xs text-red-600">{{ fieldErrors.revenue_category }}</p>
           </div>
         </div>
 
         <div>
           <label class="label">Principal</label>
-          <select v-model="form.principal_id" class="input">
-            <option value="">Semua Principal</option>
-            <option v-for="p in configuration?.principals ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
+          <BaseSelect v-model="form.principal_id" :options="(configuration?.principals ?? []).map((p) => ({ value: p.id, label: p.name }))" all-label="Semua Principal" all-value="" :invalid="!!fieldErrors.principal_id" />
           <p v-if="fieldErrors.principal_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.principal_id }}</p>
         </div>
 

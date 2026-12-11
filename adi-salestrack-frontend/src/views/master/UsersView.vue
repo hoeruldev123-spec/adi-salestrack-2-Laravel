@@ -8,6 +8,7 @@ import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { ENTITY_STATUSES, badgeColor, roleNameOf } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -80,7 +81,7 @@ async function save() {
         role_id: roleIdOf(form.role),
         status: form.status,
       })
-      ui.notify('success', 'User berhasil diperbarui')
+      ui.celebrate('update', 'User berhasil diperbarui')
     } else {
       await usersApi.create({
         name: form.name,
@@ -89,7 +90,7 @@ async function save() {
         status: form.status,
         password: form.password,
       })
-      ui.notify('success', 'User berhasil dibuat')
+      ui.celebrate('create', 'User berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -112,7 +113,7 @@ async function remove(row: Record<string, unknown>) {
   if (!ok) return
   try {
     await usersApi.remove(row.id as number)
-    ui.notify('success', 'User dihapus')
+    ui.celebrate('delete', 'User telah dihapus.')
     page.load()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
@@ -169,16 +170,12 @@ void badgeColor
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label">Role</label>
-            <select v-model="form.role" class="input">
-              <option v-for="r in roles" :key="r.id" :value="r.name">{{ r.name }}</option>
-            </select>
+            <BaseSelect v-model="form.role" :options="roles.map((r) => ({ value: r.name, label: r.name }))" :invalid="!!fieldErrors.role_id" />
             <p v-if="fieldErrors.role_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.role_id }}</p>
           </div>
           <div>
             <label class="label">Status</label>
-            <select v-model="form.status" class="input">
-              <option v-for="s in ENTITY_STATUSES" :key="s" :value="s">{{ s }}</option>
-            </select>
+            <BaseSelect v-model="form.status" :options="ENTITY_STATUSES" />
           </div>
         </div>
         <div v-if="!editing">

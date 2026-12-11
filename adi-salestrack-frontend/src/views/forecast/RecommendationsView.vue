@@ -5,6 +5,7 @@ import { forecastsApi, type RecommendationSummary } from '@/api/forecasts'
 import { usePagination } from '@/composables/usePagination'
 import { useFormat } from '@/composables/useFormat'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 
@@ -74,17 +75,11 @@ onMounted(() => page.load())
       <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari opportunity..." @search="page.load()" />
       <div>
         <label class="label">Prioritas</label>
-        <select v-model="filters.priority" class="input !w-40">
-          <option :value="undefined">Semua</option>
-          <option v-for="p in priorities" :key="p" :value="p">{{ p }}</option>
-        </select>
+        <BaseSelect v-model="filters.priority" :options="priorities" all-label="Semua" width="w-40" />
       </div>
       <div>
         <label class="label">Jenis Rekomendasi</label>
-        <select v-model="filters.recommendation_type" class="input !w-64">
-          <option :value="undefined">Semua</option>
-          <option v-for="t in types" :key="t" :value="t">{{ t.replaceAll('_', ' ') }}</option>
-        </select>
+        <BaseSelect v-model="filters.recommendation_type" :options="types.map((t) => ({ value: t, label: t.replaceAll('_', ' ') }))" all-label="Semua" width="w-64" />
       </div>
     </div>
 

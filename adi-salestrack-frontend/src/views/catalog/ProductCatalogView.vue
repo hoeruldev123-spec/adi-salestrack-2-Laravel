@@ -9,6 +9,7 @@ import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage } from '@/utils/form'
 import { PRODUCT_TYPES } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -102,24 +103,15 @@ onMounted(async () => {
       <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari produk / SKU..." @search="page.load()" />
       <div>
         <label class="label">Principal</label>
-        <select v-model="filters.principal_id" class="input !w-44">
-          <option :value="undefined">Semua Principal</option>
-          <option v-for="p in principals" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" all-label="Semua Principal" width="w-44" />
       </div>
       <div>
         <label class="label">Kategori</label>
-        <select v-model="filters.category_id" class="input !w-44">
-          <option :value="undefined">Semua Kategori</option>
-          <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        <BaseSelect v-model="filters.category_id" :options="categories.map((c) => ({ value: c.id, label: c.name }))" all-label="Semua Kategori" width="w-44" />
       </div>
       <div>
         <label class="label">Tipe Produk</label>
-        <select v-model="filters.product_type" class="input !w-40">
-          <option :value="undefined">Semua Tipe</option>
-          <option v-for="t in PRODUCT_TYPES" :key="t" :value="t">{{ t }}</option>
-        </select>
+        <BaseSelect v-model="filters.product_type" :options="PRODUCT_TYPES" all-label="Semua Tipe" width="w-40" />
       </div>
     </div>
 
