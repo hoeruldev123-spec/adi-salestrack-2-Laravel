@@ -30,8 +30,8 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(TOKEN_KEY, res.token)
   }
 
-  async function login(email: string, password: string) {
-    const res = await authApi.login(email, password)
+  async function login(email: string, password: string, recaptchaToken?: string) {
+    const res = await authApi.login(email, password, recaptchaToken)
     setSession(res)
     return res
   }

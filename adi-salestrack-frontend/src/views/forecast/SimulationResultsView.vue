@@ -14,6 +14,8 @@ import { useFormat } from '@/composables/useFormat'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import DistributionChart from '@/components/forecast/DistributionChart.vue'
 import PercentileTable from '@/components/forecast/PercentileTable.vue'
+import MoneyValue from '@/components/common/MoneyValue.vue'
+import { rupiahAxisTick, rupiahTooltipLabel } from '@/utils/chartFormat'
 import {
   TrendingUp,
   Lightbulb,
@@ -34,7 +36,7 @@ function queryRunId(): number | null {
 }
 const newRunId = ref<number | null>(queryRunId())
 const ui = useUiStore()
-const { formatRupiah, formatNumber, formatPercent } = useFormat()
+const { formatRupiah, formatRupiahCompact, formatNumber, formatPercent } = useFormat()
 
 const runs = ref<ForecastRun[]>([])
 const selectedRunId = ref<number | null>(null)
@@ -118,6 +120,12 @@ const scenarios = computed(() => {
   }
 })
 
+// Nama principal panjang dipotong di sumbu, nama lengkap tetap ada di tooltip
+function shortCategoryLabel(this: { getLabelForValue: (v: number) => string }, value: number | string): string {
+  const label = this.getLabelForValue(Number(value))
+  return label.length > 18 ? `${label.slice(0, 17)}…` : label
+}
+
 const principalChart = computed(() => ({
   type: 'bar' as const,
   data: {
@@ -134,9 +142,15 @@ const principalChart = computed(() => ({
   options: {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: rupiahTooltipLabel({ horizontal: true }) } },
+    },
     indexAxis: 'y' as const,
-    scales: { x: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000_000}M` } } },
+    scales: {
+      x: { beginAtZero: true, ticks: { callback: rupiahAxisTick, maxTicksLimit: 6 } },
+      y: { ticks: { callback: shortCategoryLabel } },
+    },
   },
 }))
 
@@ -154,7 +168,10 @@ const categoryChart = computed(() => ({
   options: {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: { legend: { position: 'bottom' as const } },
+    plugins: {
+      legend: { position: 'bottom' as const, labels: { boxWidth: 12, padding: 12 } },
+      tooltip: { callbacks: { label: rupiahTooltipLabel({ useLabel: true }) } },
+    },
   },
 }))
 
@@ -253,13 +270,13 @@ onMounted(loadRuns)
     <!-- 4 Main Monte Carlo Scenario Cards -->
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <!-- Worst Case (P10) -->
-      <div class="card relative overflow-hidden border-l-4 border-l-rose-500 p-5 shadow-sm">
-        <div class="flex items-center justify-between">
+      <div class="card relative min-w-0 overflow-hidden border-l-4 border-l-rose-500 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p class="text-xs font-bold uppercase tracking-wider text-rose-600">Worst Case (P10)</p>
           <span class="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">90% Tercapai</span>
         </div>
-        <p class="mt-2 text-2xl font-black text-rose-700">
-          {{ formatRupiah(scenarios?.worst_case) }}
+        <p class="mt-2 text-2xl font-black text-rose-700 lg:text-[1.65rem]">
+          <MoneyValue :value="scenarios?.worst_case" show-exact />
         </p>
         <p class="mt-1 text-xs text-slate-500">
           Skenario konservatif: Pendapatan minimal yang hampir pasti tercapai dengan keyakinan 90%.
@@ -267,13 +284,13 @@ onMounted(loadRuns)
       </div>
 
       <!-- Most Likely (P50) -->
-      <div class="card relative overflow-hidden border-l-4 border-l-slate-700 p-5 shadow-sm">
-        <div class="flex items-center justify-between">
+      <div class="card relative min-w-0 overflow-hidden border-l-4 border-l-slate-700 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p class="text-xs font-bold uppercase tracking-wider text-slate-700">Most Likely (P50)</p>
           <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-800">Median</span>
         </div>
-        <p class="mt-2 text-2xl font-black text-slate-900">
-          {{ formatRupiah(scenarios?.most_likely) }}
+        <p class="mt-2 text-2xl font-black text-slate-900 lg:text-[1.65rem]">
+          <MoneyValue :value="scenarios?.most_likely" show-exact />
         </p>
         <p class="mt-1 text-xs text-slate-500">
           Skenario paling mungkin tercapai berdasarkan nilai tengah 10.000 simulasi.
@@ -281,13 +298,13 @@ onMounted(loadRuns)
       </div>
 
       <!-- Best Case (P90) -->
-      <div class="card relative overflow-hidden border-l-4 border-l-emerald-500 p-5 shadow-sm">
-        <div class="flex items-center justify-between">
+      <div class="card relative min-w-0 overflow-hidden border-l-4 border-l-emerald-500 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Best Case (P90)</p>
           <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">Skenario Optimis</span>
         </div>
-        <p class="mt-2 text-2xl font-black text-emerald-600">
-          {{ formatRupiah(scenarios?.best_case) }}
+        <p class="mt-2 text-2xl font-black text-emerald-600 lg:text-[1.65rem]">
+          <MoneyValue :value="scenarios?.best_case" show-exact />
         </p>
         <p class="mt-1 text-xs text-slate-500">
           Skenario optimis jika seluruh opportunity berpotensi tinggi berhasil ditutup (closed won).
@@ -295,13 +312,13 @@ onMounted(loadRuns)
       </div>
 
       <!-- Expected Revenue (Mean) -->
-      <div class="card relative overflow-hidden border-l-4 border-l-indigo-600 p-5 shadow-sm bg-gradient-to-br from-indigo-50/40 to-white">
-        <div class="flex items-center justify-between">
+      <div class="card relative min-w-0 overflow-hidden border-l-4 border-l-indigo-600 p-5 shadow-sm bg-gradient-to-br from-indigo-50/40 to-white">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p class="text-xs font-bold uppercase tracking-wider text-indigo-700">Expected Revenue (Mean)</p>
           <span class="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">Rata-rata</span>
         </div>
-        <p class="mt-2 text-2xl font-black text-indigo-700">
-          {{ formatRupiah(scenarios?.expected_revenue) }}
+        <p class="mt-2 text-2xl font-black text-indigo-700 lg:text-[1.65rem]">
+          <MoneyValue :value="scenarios?.expected_revenue" show-exact />
         </p>
         <p class="mt-1 text-xs text-slate-500">
           Nilai ekspektasi rata-rata tertimbang dari seluruh kombinasi iterasi Monte Carlo.
@@ -311,15 +328,15 @@ onMounted(loadRuns)
 
     <!-- Parameter & Target Cards -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="card p-4">
+      <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Target Revenue</p>
         <p class="mt-1 text-lg font-bold text-slate-800">
-          {{ formatRupiah(currentRun?.target_revenue || 3500000000) }}
+          <MoneyValue :value="currentRun?.target_revenue || 3500000000" />
         </p>
         <p class="text-[11px] text-slate-400">Target Kuartal 1 2026</p>
       </div>
 
-      <div class="card p-4">
+      <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Target Probability</p>
         <p class="mt-1 text-lg font-bold text-emerald-600">
           {{ formatPercent(result?.target_probability || 100, 1) }}
@@ -327,18 +344,18 @@ onMounted(loadRuns)
         <p class="text-[11px] text-slate-400">Peluang mencapai target revenue</p>
       </div>
 
-      <div class="card p-4">
+      <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Pipeline Opportunity</p>
         <p class="mt-1 text-lg font-bold text-slate-800">
           {{ result?.total_opportunities || 31 }} Deals
         </p>
-        <p class="text-[11px] text-slate-400">Nilai: {{ formatRupiah(result?.total_opportunity_value || 15875000000) }}</p>
+        <p class="truncate text-[11px] tabular-nums text-slate-400" :title="formatRupiah(result?.total_opportunity_value || 15875000000)">Nilai: {{ formatRupiahCompact(result?.total_opportunity_value || 15875000000) }} <span class="text-slate-300">·</span> {{ formatRupiah(result?.total_opportunity_value || 15875000000) }}</p>
       </div>
 
-      <div class="card p-4">
+      <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Tingkat Keyakinan (CI)</p>
-        <p class="mt-1 text-lg font-bold text-slate-800">
-          {{ currentRun?.confidence_level || 90 }}% Confidence Level
+        <p class="mt-1 truncate text-lg font-bold text-slate-800">
+          {{ currentRun?.confidence_level || 90 }}% <span class="text-sm font-semibold text-slate-500">Confidence Level</span>
         </p>
         <p class="text-[11px] text-slate-400">{{ formatNumber(currentRun?.simulation_count || 10000) }} iterasi</p>
       </div>
@@ -347,9 +364,9 @@ onMounted(loadRuns)
     <!-- Visualizations: Distribution Chart & Percentile Table -->
     <div class="grid gap-6 lg:grid-cols-3">
       <!-- Monte Carlo Distribution Chart -->
-      <div class="card p-5 lg:col-span-2">
-        <div class="mb-4 flex items-center justify-between">
-          <div>
+      <div class="card min-w-0 p-5 lg:col-span-2">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
+          <div class="min-w-0">
             <h3 class="text-sm font-bold text-slate-800">Distribusi Probabilitas Monte Carlo</h3>
             <p class="text-xs text-slate-500">Frekuensi hasil simulasi 10.000 iterasi dengan area P10 - P90 disorot.</p>
           </div>
@@ -357,16 +374,16 @@ onMounted(loadRuns)
             Rentang P10 - P90
           </span>
         </div>
-        <div class="h-72">
-          <DistributionChart v-if="distribution" :distribution="distribution" />
-          <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">
+        <div class="min-h-72">
+          <DistributionChart v-if="distribution" :distribution="distribution" :height="280" />
+          <div v-else class="flex h-72 items-center justify-center text-sm text-slate-400">
             Memuat distribusi data...
           </div>
         </div>
       </div>
 
       <!-- Percentile Table -->
-      <div class="card p-5">
+      <div class="card min-w-0 p-5">
         <h3 class="mb-1 text-sm font-bold text-slate-800">Tabel Persentil Simulasi</h3>
         <p class="mb-4 text-xs text-slate-500">Distribusi nilai batas persentil risiko pendapatan.</p>
         <PercentileTable v-if="result" :result="result" />
@@ -377,7 +394,7 @@ onMounted(loadRuns)
     <!-- Breakdown Section: Principal & Category -->
     <div class="grid gap-6 lg:grid-cols-2">
       <!-- Principal Breakdown -->
-      <div class="card p-5">
+      <div class="card min-w-0 p-5">
         <h3 class="mb-1 text-sm font-bold text-slate-800">Prediksi Berdasarkan Principal</h3>
         <p class="mb-4 text-xs text-slate-500">Kontribusi nilai proyeksi pendapatan tiap principal.</p>
         <div class="h-72">
@@ -389,7 +406,7 @@ onMounted(loadRuns)
       </div>
 
       <!-- Category Breakdown -->
-      <div class="card p-5">
+      <div class="card min-w-0 p-5">
         <h3 class="mb-1 text-sm font-bold text-slate-800">Prediksi Berdasarkan Kategori Produk & Jasa</h3>
         <p class="mb-4 text-xs text-slate-500">Porsi nilai proyeksi: License, Hardware, Cloud, dan Service.</p>
         <div class="h-72">
@@ -445,7 +462,7 @@ onMounted(loadRuns)
                 <p class="text-xs text-slate-500">{{ rec.opportunity?.client_name || '-' }}</p>
               </td>
               <td class="text-sm text-slate-700">{{ rec.opportunity?.principal?.name || '-' }}</td>
-              <td class="text-right font-medium text-slate-800">{{ formatRupiah(rec.opportunity?.estimated_value ?? rec.estimated_value) }}</td>
+              <td class="whitespace-nowrap text-right font-medium tabular-nums text-slate-800">{{ formatRupiah(rec.opportunity?.estimated_value ?? rec.estimated_value) }}</td>
               <td class="text-right text-sm font-semibold text-indigo-600">
                 {{ formatPercent(rec.probability != null ? rec.probability * 100 : 0, 0) }}
               </td>

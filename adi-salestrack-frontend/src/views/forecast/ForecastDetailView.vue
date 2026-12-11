@@ -14,6 +14,7 @@ import { useForecastStore } from '@/stores/forecast'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { useFormat } from '@/composables/useFormat'
+import { rupiahAxisTick, rupiahTooltipLabel } from '@/utils/chartFormat'
 import { usePolling } from '@/composables/usePolling'
 import { getApiErrorMessage } from '@/utils/form'
 import BaseBadge from '@/components/common/BaseBadge.vue'
@@ -39,7 +40,7 @@ const router = useRouter()
 const ui = useUiStore()
 const auth = useAuthStore()
 const forecastStore = useForecastStore()
-const { formatRupiah, formatDate, formatNumber, formatPercent } = useFormat()
+const { formatRupiah, formatRupiahCompact, formatDate, formatNumber, formatPercent } = useFormat()
 
 const runId = Number(route.params.id)
 const result = ref<ForecastResultSummary | null>(null)
@@ -99,8 +100,10 @@ const evaluationChart = computed(() => {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      interaction: { mode: 'index' as const, intersect: false },
+      plugins: { tooltip: { callbacks: { label: rupiahTooltipLabel() } } },
       scales: {
-        y: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000}jt` } },
+        y: { beginAtZero: true, ticks: { callback: rupiahAxisTick } },
       },
     },
   }
@@ -300,9 +303,10 @@ onMounted(async () => {
 
       <template v-else-if="result">
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div v-for="card in summaryCards" :key="card.key" class="card p-5">
+          <div v-for="card in summaryCards" :key="card.key" class="card min-w-0 p-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ card.label }}</p>
-            <p class="mt-2 text-xl font-bold" :class="card.tone">{{ formatRupiah(card.value) }}</p>
+            <p class="mt-2 truncate text-xl font-bold tabular-nums" :class="card.tone" :title="formatRupiah(card.value)">{{ formatRupiahCompact(card.value) }}</p>
+            <p class="truncate text-xs tabular-nums text-slate-400">{{ formatRupiah(card.value) }}</p>
           </div>
         </div>
 
@@ -316,11 +320,11 @@ onMounted(async () => {
               </div>
               <div class="flex justify-between gap-3">
                 <dt class="text-slate-500">Total Nilai</dt>
-                <dd class="font-medium text-slate-800">{{ formatRupiah(result.total_opportunity_value) }}</dd>
+                <dd class="min-w-0 truncate text-right font-medium tabular-nums text-slate-800" :title="formatRupiah(result.total_opportunity_value)">{{ formatRupiah(result.total_opportunity_value) }}</dd>
               </div>
               <div class="flex justify-between gap-3">
                 <dt class="text-slate-500">Expected Opportunity</dt>
-                <dd class="font-medium text-slate-800">{{ formatRupiah(result.expected_opportunity_value) }}</dd>
+                <dd class="min-w-0 truncate text-right font-medium tabular-nums text-slate-800" :title="formatRupiah(result.expected_opportunity_value)">{{ formatRupiah(result.expected_opportunity_value) }}</dd>
               </div>
               <div class="flex justify-between gap-3">
                 <dt class="text-slate-500">MAPE</dt>
@@ -551,16 +555,16 @@ onMounted(async () => {
         <BaseBadge value="SCENARIO" />
       </div>
       <div class="grid grid-cols-2 gap-4">
-        <div class="rounded-lg border border-slate-200 p-4">
+        <div class="min-w-0 rounded-lg border border-slate-200 p-4">
           <p class="text-xs text-slate-500">Current (P50)</p>
-          <p class="mt-1 text-lg font-bold text-slate-900">
-            {{ formatRupiah(scenarioResult.current?.P50 ?? scenarioResult.current?.p50) }}
+          <p class="mt-1 truncate text-lg font-bold tabular-nums text-slate-900" :title="formatRupiah(scenarioResult.current?.P50 ?? scenarioResult.current?.p50)">
+            {{ formatRupiahCompact(scenarioResult.current?.P50 ?? scenarioResult.current?.p50) }}
           </p>
         </div>
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
+        <div class="min-w-0 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
           <p class="text-xs text-emerald-600">Scenario (P50)</p>
-          <p class="mt-1 text-lg font-bold text-emerald-700">
-            {{ formatRupiah(scenarioResult.scenario?.P50 ?? scenarioResult.scenario?.p50) }}
+          <p class="mt-1 truncate text-lg font-bold tabular-nums text-emerald-700" :title="formatRupiah(scenarioResult.scenario?.P50 ?? scenarioResult.scenario?.p50)">
+            {{ formatRupiahCompact(scenarioResult.scenario?.P50 ?? scenarioResult.scenario?.p50) }}
           </p>
         </div>
       </div>

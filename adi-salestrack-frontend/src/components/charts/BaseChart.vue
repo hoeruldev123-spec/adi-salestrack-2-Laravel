@@ -30,7 +30,8 @@ onBeforeUnmount(() => chart?.destroy())
 </script>
 
 <template>
-  <div>
-    <canvas ref="canvasRef" :style="{ height: `${height}px` }"></canvas>
+  <!-- Wrapper relative + tinggi eksplisit: pola resmi Chart.js agar canvas responsif tidak meluber -->
+  <div class="relative w-full min-w-0" :style="{ height: `${height}px` }">
+    <canvas ref="canvasRef"></canvas>
   </div>
 </template>

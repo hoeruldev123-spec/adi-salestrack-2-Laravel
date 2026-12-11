@@ -2,13 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { analyticsApi, type PipelineData } from '@/api/analytics'
 import { useFormat } from '@/composables/useFormat'
+import { rupiahAxisTick, rupiahTooltipLabel } from '@/utils/chartFormat'
 import { useUiStore } from '@/stores/ui'
 import { AVAILABLE_YEARS } from '@/constants'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import KpiCard from '@/components/analytics/KpiCard.vue'
 import { Layers, CircleCheck, Percent, Banknote } from 'lucide-vue-next'
 
-const { formatRupiah, formatPercent } = useFormat()
+const { formatRupiah, formatRupiahCompact, formatPercent } = useFormat()
 const ui = useUiStore()
 
 const year = ref<number | 'ALL'>('ALL')
@@ -56,8 +57,8 @@ const revenueChart = computed(() => ({
   options: {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: { y: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000}jt` } } },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: rupiahTooltipLabel() } } },
+    scales: { y: { beginAtZero: true, ticks: { callback: rupiahAxisTick } } },
   },
 }))
 
@@ -77,9 +78,9 @@ const pipelineChart = computed(() => ({
   options: {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: rupiahTooltipLabel({ horizontal: true }) } } },
     indexAxis: 'y' as const,
-    scales: { x: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000}jt` } } },
+    scales: { x: { beginAtZero: true, ticks: { callback: rupiahAxisTick } } },
   },
 }))
 
@@ -103,9 +104,9 @@ const breakdownCharts = computed(() => {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: rupiahTooltipLabel({ horizontal: true }) } } },
         indexAxis: 'y' as const,
-        scales: { x: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000}jt` } } },
+        scales: { x: { beginAtZero: true, ticks: { callback: rupiahAxisTick } } },
       },
     },
   }))
@@ -127,9 +128,9 @@ const performanceChart = computed(() => ({
   options: {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: rupiahTooltipLabel({ horizontal: true }) } } },
     indexAxis: 'y' as const,
-    scales: { x: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000}jt` } } },
+    scales: { x: { beginAtZero: true, ticks: { callback: rupiahAxisTick } } },
   },
 }))
 
@@ -155,9 +156,9 @@ onMounted(load)
       </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-      <KpiCard title="Total Revenue" :value="formatRupiah(totalRevenue)" :loading="loading" :icon="Banknote" color="emerald" />
-      <KpiCard title="Total Pipeline" :value="formatRupiah(pipeline?.total_pipeline)" :loading="loading" :icon="Layers" color="indigo" />
+    <div class="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <KpiCard title="Total Revenue" :value="formatRupiahCompact(totalRevenue)" :exact="formatRupiah(totalRevenue)" :loading="loading" :icon="Banknote" color="emerald" />
+      <KpiCard title="Total Pipeline" :value="formatRupiahCompact(pipeline?.total_pipeline)" :exact="formatRupiah(pipeline?.total_pipeline)" :loading="loading" :icon="Layers" color="indigo" />
       <KpiCard title="Open Deals" :value="String(pipeline?.open_count ?? '-')" :loading="loading" :icon="Layers" color="blue" />
       <KpiCard title="Won Deals" :value="String(pipeline?.won_count ?? '-')" :loading="loading" :icon="CircleCheck" color="cyan" />
       <KpiCard title="Win Rate" :value="formatPercent(pipeline?.win_rate)" :loading="loading" :icon="Percent" color="purple" />

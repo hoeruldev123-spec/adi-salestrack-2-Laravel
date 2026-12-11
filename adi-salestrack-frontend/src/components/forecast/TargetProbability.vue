@@ -11,7 +11,7 @@ const props = withDefaults(
   { probability: null, target: null, revenue: null },
 )
 
-const { formatRupiah, formatPercent } = useFormat()
+const { formatRupiah, formatRupiahCompact, formatPercent } = useFormat()
 
 const pct = computed(() => Math.min(100, Math.max(0, props.probability || 0)))
 
@@ -30,14 +30,14 @@ const textColor = computed(() => {
 
 <template>
   <div class="space-y-2">
-    <div class="flex items-end justify-between">
+    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
       <div>
         <p class="text-sm font-semibold" :class="textColor">{{ formatPercent(pct, 0) }}</p>
         <p class="text-xs text-slate-500">Probabilitas mencapai target</p>
       </div>
-      <div v-if="target" class="text-right">
-        <p class="text-xs text-slate-500">Target: {{ formatRupiah(target) }}</p>
-        <p v-if="revenue" class="text-xs text-slate-500">Forecast: {{ formatRupiah(revenue) }}</p>
+      <div v-if="target" class="min-w-0 text-right">
+        <p class="text-xs tabular-nums text-slate-500" :title="formatRupiah(target)">Target: {{ formatRupiahCompact(target) }}</p>
+        <p v-if="revenue" class="text-xs tabular-nums text-slate-500" :title="formatRupiah(revenue)">Forecast: {{ formatRupiahCompact(revenue) }}</p>
       </div>
     </div>
     <div class="h-3 w-full overflow-hidden rounded-full bg-slate-100">

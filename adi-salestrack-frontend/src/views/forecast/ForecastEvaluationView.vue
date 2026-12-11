@@ -3,13 +3,14 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { forecastsApi, type ForecastEvaluation } from '@/api/forecasts'
 import { useFormat } from '@/composables/useFormat'
+import { rupiahAxisTick, rupiahTooltipLabel } from '@/utils/chartFormat'
 import { getApiErrorMessage } from '@/utils/form'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import BaseChart from '@/components/charts/BaseChart.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { formatRupiah, formatPercent } = useFormat()
+const { formatRupiah, formatRupiahCompact, formatPercent } = useFormat()
 
 const runId = Number(route.params.id)
 const loading = ref(true)
@@ -43,8 +44,10 @@ const chartConfig = computed(() => {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      interaction: { mode: 'index' as const, intersect: false },
+      plugins: { tooltip: { callbacks: { label: rupiahTooltipLabel() } } },
       scales: {
-        y: { ticks: { callback: (v: number | string) => `${Number(v) / 1_000_000}jt` } },
+        y: { beginAtZero: true, ticks: { callback: rupiahAxisTick } },
       },
     },
   }
@@ -99,11 +102,13 @@ onMounted(async () => {
         </div>
         <div class="card p-5">
           <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Total Forecast</p>
-          <p class="mt-2 text-xl font-bold text-primary-600">{{ formatRupiah(evaluation.total_forecast) }}</p>
+          <p class="mt-2 truncate text-xl font-bold tabular-nums text-primary-600" :title="formatRupiah(evaluation.total_forecast)">{{ formatRupiahCompact(evaluation.total_forecast) }}</p>
+          <p class="truncate text-xs tabular-nums text-slate-400">{{ formatRupiah(evaluation.total_forecast) }}</p>
         </div>
         <div class="card p-5">
           <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Total Actual</p>
-          <p class="mt-2 text-xl font-bold text-emerald-600">{{ formatRupiah(evaluation.total_actual) }}</p>
+          <p class="mt-2 truncate text-xl font-bold tabular-nums text-emerald-600" :title="formatRupiah(evaluation.total_actual)">{{ formatRupiahCompact(evaluation.total_actual) }}</p>
+          <p class="truncate text-xs tabular-nums text-slate-400">{{ formatRupiah(evaluation.total_actual) }}</p>
         </div>
       </div>
 

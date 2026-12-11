@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    /*
+    | Google reCAPTCHA v2 ("I'm not a robot" checkbox) untuk halaman login.
+    | Default key di bawah adalah TEST KEY resmi Google: selalu lolos dan
+    | widget menampilkan peringatan "for testing purposes only". Ganti
+    | dengan key milikmu di .env untuk produksi.
+    */
+    'recaptcha' => [
+        'enabled' => (bool) env('RECAPTCHA_ENABLED', true),
+        'site_key' => env('RECAPTCHA_SITE_KEY') ?: '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI',
+        'secret_key' => env('RECAPTCHA_SECRET_KEY') ?: '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe',
+        'verify_url' => env('RECAPTCHA_VERIFY_URL', 'https://www.google.com/recaptcha/api/siteverify'),
+        'timeout' => (int) env('RECAPTCHA_TIMEOUT', 5),
+    ],
+
 ];

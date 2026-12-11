@@ -13,8 +13,8 @@ export interface LoginResponse {
 }
 
 export const authApi = {
-  login: (email: string, password: string) =>
-    apiPost<LoginResponse>('/auth/login', { email, password }),
+  login: (email: string, password: string, recaptchaToken?: string) =>
+    apiPost<LoginResponse>('/auth/login', { email, password, recaptcha_token: recaptchaToken }),
   logout: () => apiPost('/auth/logout'),
   me: () => apiGet('/auth/me'),
 }

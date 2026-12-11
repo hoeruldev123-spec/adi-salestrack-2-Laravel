@@ -4,8 +4,8 @@ import { useFormat } from '@/composables/useFormat'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import type { ForecastDistribution } from '@/api/forecasts'
 
-const props = defineProps<{ distribution: ForecastDistribution }>()
-const { formatRupiah } = useFormat()
+const props = withDefaults(defineProps<{ distribution: ForecastDistribution; height?: number }>(), { height: 280 })
+const { formatRupiah, formatCompactNumber } = useFormat()
 
 const histogram = computed(() => props.distribution.histogram ?? [])
 const p10 = computed(() => Number(props.distribution.p10 ?? 0))
@@ -14,7 +14,7 @@ const p90 = computed(() => Number(props.distribution.p90 ?? props.distribution.m
 const chartConfig = computed(() => ({
   type: 'bar' as const,
   data: {
-    labels: histogram.value.map((b) => formatRupiah(b.bin_start)),
+    labels: histogram.value.map((b) => formatCompactNumber(b.bin_start, 1)),
     datasets: [
       {
         label: 'Frekuensi',
@@ -35,6 +35,7 @@ const chartConfig = computed(() => ({
       legend: { display: false },
       tooltip: {
         callbacks: {
+          label: (item: { parsed: { y: number | null } }) => `Frekuensi: ${item.parsed.y ?? 0} iterasi`,
           title: (items: Array<{ dataIndex: number }>) => {
             const b = histogram.value[items[0]?.dataIndex]
             return b ? `${formatRupiah(b.bin_start)} - ${formatRupiah(b.bin_end)}` : ''
@@ -43,7 +44,7 @@ const chartConfig = computed(() => ({
       },
     },
     scales: {
-      x: { ticks: { maxRotation: 45, font: { size: 10 } } },
+      x: { ticks: { autoSkip: true, maxTicksLimit: 8, maxRotation: 0, font: { size: 10 } } },
       y: { beginAtZero: true, ticks: { font: { size: 10 } } },
     },
   },
@@ -51,7 +52,7 @@ const chartConfig = computed(() => ({
 </script>
 
 <template>
-  <BaseChart v-if="histogram.length" :config="chartConfig" :height="320" />
+  <BaseChart v-if="histogram.length" :config="chartConfig" :height="height" />
   <p v-else class="py-16 text-center text-sm text-slate-500">Distribusi belum tersedia</p>
   <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
     <span><span class="font-medium text-primary-600">■</span> Rentang P10–P90</span>
