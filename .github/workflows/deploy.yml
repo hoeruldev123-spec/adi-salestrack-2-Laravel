@@ -1,0 +1,123 @@
+# Deploy otomatis ADI SalesTrack ke Hostinger (shared hosting) setiap push ke main.
+# Panduan setup: docs/DEPLOY-HOSTINGER.md
+name: Deploy ke Hostinger
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      PUBLIC_PATH: ${{ secrets.PUBLIC_PATH }}
+      PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cek secrets wajib
+        run: |
+          missing=0
+          for v in SSH_HOST SSH_USER DEPLOY_PATH; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v belum diisi"; missing=1; fi
+          done
+          if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then echo "::error::Secret SSH_PRIVATE_KEY belum diisi"; missing=1; fi
+          exit $missing
+
+      # ---------- Frontend (Vue) ----------
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: adi-salestrack-frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: adi-salestrack-frontend
+        env:
+          VITE_API_BASE_URL: /api/v1
+          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY }}
+          VITE_RECAPTCHA_ENABLED: ${{ vars.VITE_RECAPTCHA_ENABLED || 'true' }}
+          VITE_ADMIN_EMAIL: ${{ vars.VITE_ADMIN_EMAIL }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Gabungkan SPA ke public/ Laravel
+        run: |
+          cp -R adi-salestrack-frontend/dist/. public/
+          # index.html SPA diganti nama agar tidak bentrok dengan index.php Laravel;
+          # public/.htaccess mengarahkan semua URL non-API ke spa.html.
+          mv public/index.html public/spa.html
+
+      # ---------- Backend (Laravel) ----------
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer install (production)
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
+      # ---------- Kirim ke server ----------
+      - name: Siapkan SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          if [ -n "${{ secrets.SSH_KNOWN_HOSTS }}" ]; then
+            printf '%s\n' "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          printf 'Host target\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ServerAliveInterval 30\n' \
+            "$SSH_HOST" "$SSH_PORT" "$SSH_USER" > ~/.ssh/config
+
+      - name: Mode maintenance
+        run: |
+          ssh target "mkdir -p '$DEPLOY_PATH' && cd '$DEPLOY_PATH' && if [ -f artisan ] && [ -f .env ]; then $PHP_BIN artisan down --retry=30 || true; fi"
+
+      - name: Upload file (rsync)
+        run: |
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='node_modules/' \
+            --exclude='/adi-salestrack-frontend/' \
+            --exclude='/tests/' \
+            --exclude='/docs/' \
+            --exclude='/postman/' \
+            --exclude='/.env' \
+            --exclude='/.env.*' \
+            --exclude='/storage/' \
+            --exclude='/public/storage' \
+            --exclude='/bootstrap/cache/*.php' \
+            --exclude='.claude-test-bundle.tgz' \
+            --exclude='.phpunit.result.cache' \
+            --exclude='/*.md' \
+            --exclude='.DS_Store' \
+            ./ target:"$DEPLOY_PATH/"
+
+      - name: Migrasi, cache & aktifkan kembali
+        run: |
+          ssh target "bash '$DEPLOY_PATH/deploy/post-deploy.sh' '$DEPLOY_PATH' '$PUBLIC_PATH' '$PHP_BIN'"
+
+      - name: Matikan maintenance bila gagal
+        if: failure()
+        run: |
+          ssh target "cd '$DEPLOY_PATH' && [ -f artisan ] && $PHP_BIN artisan up" || true

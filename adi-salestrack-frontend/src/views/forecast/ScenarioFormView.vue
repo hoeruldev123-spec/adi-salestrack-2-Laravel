@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NumberInput from '@/components/common/NumberInput.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { forecastsApi } from '@/api/forecasts'
@@ -85,13 +86,13 @@ onMounted(async () => {
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="label">Adjust Win Rate (%)</label>
-            <input v-model.number="form.win_rate_adjustment" type="number" step="1" class="input" placeholder="mis. +10 atau -5" />
+            <NumberInput v-model="form.win_rate_adjustment" nullable :decimals="2" suffix="%" placeholder="mis. 10 atau -5" :invalid="!!fieldErrors.win_rate_adjustment" />
             <p class="mt-1 text-xs text-slate-500">Penyesuaian relatif terhadap win rate baseline</p>
             <p v-if="fieldErrors.win_rate_adjustment" class="mt-1 text-xs text-red-600">{{ fieldErrors.win_rate_adjustment }}</p>
           </div>
           <div>
             <label class="label">Adjust Revenue (%)</label>
-            <input v-model.number="form.revenue_adjustment" type="number" step="1" class="input" placeholder="mis. +15" />
+            <NumberInput v-model="form.revenue_adjustment" nullable :decimals="2" suffix="%" placeholder="mis. 15 atau -10" :invalid="!!fieldErrors.revenue_adjustment" />
             <p class="mt-1 text-xs text-slate-500">Penyesuaian relatif terhadap revenue</p>
             <p v-if="fieldErrors.revenue_adjustment" class="mt-1 text-xs text-red-600">{{ fieldErrors.revenue_adjustment }}</p>
           </div>
@@ -99,7 +100,7 @@ onMounted(async () => {
 
         <div>
           <label class="label">Target Revenue</label>
-          <input v-model.number="form.target_revenue" type="number" min="0" class="input" placeholder="Rp..." />
+          <NumberInput v-model="form.target_revenue" nullable :min="0" prefix="Rp" placeholder="Opsional" :invalid="!!fieldErrors.target_revenue" />
           <p v-if="fieldErrors.target_revenue" class="mt-1 text-xs text-red-600">{{ fieldErrors.target_revenue }}</p>
         </div>
 

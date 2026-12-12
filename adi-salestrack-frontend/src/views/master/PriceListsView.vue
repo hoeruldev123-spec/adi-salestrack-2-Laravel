@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NumberInput from '@/components/common/NumberInput.vue'
 import { h, onMounted, reactive, ref } from 'vue'
 import { priceListsApi, type PriceList } from '@/api/priceLists'
 import { productsApi, type Product } from '@/api/products'
@@ -187,7 +188,7 @@ onMounted(async () => {
         <div class="grid grid-cols-3 gap-4">
           <div class="col-span-2">
             <label class="label">Harga Satuan *</label>
-            <input v-model.number="form.unit_price" type="number" min="0" class="input" />
+            <NumberInput v-model="form.unit_price" :min="0" :decimals="2" :prefix="form.currency === 'IDR' || !form.currency ? 'Rp' : form.currency" :invalid="!!fieldErrors.unit_price" />
             <p v-if="fieldErrors.unit_price" class="mt-1 text-xs text-red-600">{{ fieldErrors.unit_price }}</p>
           </div>
           <div>

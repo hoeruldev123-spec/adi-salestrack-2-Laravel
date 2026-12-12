@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NumberInput from '@/components/common/NumberInput.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import DatePicker from '@/components/common/DatePicker.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -254,7 +255,7 @@ onMounted(async () => {
             </div>
             <div>
               <label class="label">Probability (%)</label>
-              <input v-model.number="form.probability" type="number" min="0" max="100" class="input" />
+              <NumberInput v-model="form.probability" :min="0" :max="100" suffix="%" />
             </div>
           </div>
 
@@ -266,7 +267,7 @@ onMounted(async () => {
             </div>
             <div>
               <label class="label">Nilai (manual jika tanpa item)</label>
-              <input v-model.number="form.value" type="number" min="0" class="input" :disabled="form.items.length > 0" />
+              <NumberInput v-model="form.value" :min="0" prefix="Rp" placeholder="0" :invalid="!!fieldErrors.value" :disabled="form.items.length > 0" />
               <p v-if="fieldErrors.value" class="mt-1 text-xs text-red-600">{{ fieldErrors.value }}</p>
             </div>
           </div>
@@ -279,14 +280,14 @@ onMounted(async () => {
               </button>
             </div>
             <div v-if="form.items.length" class="overflow-x-auto rounded-lg border border-slate-200">
-              <table class="table-base">
+              <table class="table-base [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_td:first-child]:pl-3 [&_th:first-child]:pl-3">
                 <thead>
                   <tr>
-                    <th>Product</th>
-                    <th class="w-20">Qty</th>
-                    <th class="w-28">Unit Price</th>
-                    <th class="w-24">Disc</th>
-                    <th class="w-28 text-right">Subtotal</th>
+                    <th class="min-w-[10rem]">Product</th>
+                    <th class="w-20 min-w-[4.25rem]">Qty</th>
+                    <th class="w-36 min-w-[8.5rem]">Unit Price</th>
+                    <th class="w-32 min-w-[7.5rem]">Disc (Rp)</th>
+                    <th class="w-32 min-w-[7.5rem] text-right">Subtotal</th>
                     <th class="w-10"></th>
                   </tr>
                 </thead>
@@ -296,15 +297,15 @@ onMounted(async () => {
                       <BaseSelect v-model="item.product_id" :options="products.map((p) => ({ value: p.id, label: p.name, hint: formatRupiah(p.price) }))" placeholder="Pilih product" size="sm" width="w-full min-w-[11rem]" @change="recalcItem(item)" />
                     </td>
                     <td>
-                      <input v-model.number="item.quantity" type="number" min="1" class="input !py-1.5 text-xs" @change="recalcItem(item)" />
+                      <NumberInput v-model="item.quantity" :min="1" size="sm" align="right" aria-label="Qty" @change="recalcItem(item)" />
                     </td>
                     <td>
-                      <input v-model.number="item.unit_price" type="number" min="0" class="input !py-1.5 text-xs" @change="recalcItem(item)" />
+                      <NumberInput v-model="item.unit_price" :min="0" size="sm" align="right" prefix="Rp" aria-label="Unit price" @change="recalcItem(item)" />
                     </td>
                     <td>
-                      <input v-model.number="item.discount" type="number" min="0" class="input !py-1.5 text-xs" @change="recalcItem(item)" />
+                      <NumberInput v-model="item.discount" :min="0" size="sm" align="right" prefix="Rp" aria-label="Diskon" @change="recalcItem(item)" />
                     </td>
-                    <td class="text-right text-xs font-medium">{{ formatRupiah(item.subtotal) }}</td>
+                    <td class="whitespace-nowrap text-right text-xs font-medium">{{ formatRupiah(item.subtotal) }}</td>
                     <td>
                       <button type="button" class="rounded p-1 text-slate-400 hover:text-red-600" @click="removeItem(idx)">
                         <Trash2 class="h-3.5 w-3.5" />

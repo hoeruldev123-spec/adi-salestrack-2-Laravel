@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NumberInput from '@/components/common/NumberInput.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import DatePicker from '@/components/common/DatePicker.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
@@ -274,20 +275,18 @@ onUnmounted(() => {
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="label">Jumlah Simulasi *</label>
-            <input
-              v-model.number="form.simulation_count"
-              type="number"
+            <NumberInput
+              v-model="form.simulation_count"
               :min="simulationMin"
               :max="simulationMax"
-              step="100"
-              class="input"
+              :invalid="!!fieldErrors.simulation_count"
             />
             <p class="mt-1 text-xs text-slate-500">{{ simCountLabel }} iterasi Monte Carlo</p>
             <p v-if="fieldErrors.simulation_count" class="mt-1 text-xs text-red-600">{{ fieldErrors.simulation_count }}</p>
           </div>
           <div>
             <label class="label">Target Revenue</label>
-            <input v-model.number="form.target_revenue" type="number" min="0" class="input" placeholder="Rp..." />
+            <NumberInput v-model="form.target_revenue" nullable :min="0" prefix="Rp" placeholder="Opsional" :invalid="!!fieldErrors.target_revenue" />
             <p class="mt-1 text-xs text-slate-500">Untuk menghitung probabilitas pencapaian target</p>
             <p v-if="fieldErrors.target_revenue" class="mt-1 text-xs text-red-600">{{ fieldErrors.target_revenue }}</p>
           </div>

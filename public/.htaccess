@@ -18,8 +18,21 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # SPA Vue (hasil build di public/spa.html): semua URL selain API/backend
+    # diarahkan ke spa.html agar refresh di /dashboard, /login, dll tetap jalan.
+    RewriteCond %{REQUEST_URI} !^/(api|up|sanctum|storage)(/|$)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ spa.html [L]
+
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+</IfModule>
+
+# spa.html jangan di-cache agar update langsung terlihat; aset ber-hash boleh lama.
+<IfModule mod_headers.c>
+    <FilesMatch "^spa\.html$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+    </FilesMatch>
 </IfModule>

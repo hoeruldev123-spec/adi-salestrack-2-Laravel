@@ -32,4 +32,12 @@ return [
 
     'top_sales_count' => 5,
 
+    // Akun admin awal untuk SuperAdminSeeder (dibaca lewat config agar tetap
+    // jalan saat config sudah di-cache di production).
+    'super_admin' => [
+        'email' => env('SUPER_ADMIN_EMAIL'),
+        'name' => env('SUPER_ADMIN_NAME', 'Super Administrator'),
+        'password' => env('SUPER_ADMIN_PASSWORD'),
+    ],
+
 ];
