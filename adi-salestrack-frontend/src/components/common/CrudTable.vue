@@ -26,6 +26,9 @@ const props = withDefaults(
     showEdit?: boolean
     showDelete?: boolean
     rowKey?: string
+    /** Opsional: batasi tombol edit/hapus per baris (mis. berdasarkan hak akses). */
+    rowCanEdit?: (row: Record<string, unknown>) => boolean
+    rowCanDelete?: (row: Record<string, unknown>) => boolean
   }>(),
   {
     loading: false,
@@ -36,6 +39,8 @@ const props = withDefaults(
     showEdit: true,
     showDelete: true,
     rowKey: 'id',
+    rowCanEdit: undefined,
+    rowCanDelete: undefined,
   },
 )
 
@@ -119,7 +124,7 @@ function isVNodeLike(v: unknown): v is VNode {
                   <Eye class="h-4 w-4" />
                 </button>
                 <button
-                  v-if="showEdit"
+                  v-if="showEdit && (!rowCanEdit || rowCanEdit(row as Record<string, unknown>))"
                   class="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
                   title="Edit"
                   @click="emit('edit', row as Record<string, unknown>)"
@@ -127,7 +132,7 @@ function isVNodeLike(v: unknown): v is VNode {
                   <Pencil class="h-4 w-4" />
                 </button>
                 <button
-                  v-if="showDelete"
+                  v-if="showDelete && (!rowCanDelete || rowCanDelete(row as Record<string, unknown>))"
                   class="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-red-600"
                   title="Hapus"
                   @click="emit('delete', row as Record<string, unknown>)"

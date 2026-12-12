@@ -76,7 +76,8 @@ export const useAuthStore = defineStore('auth', () => {
   function canAccess(menu: string): boolean {
     const matrix: Record<string, Role[]> = {
       dashboard: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-      master: ['ADMIN'],
+      // SALES melihat grup Master Data hanya untuk menu Companies.
+      master: ['ADMIN', 'SALES_MANAGER', 'SALES'],
       catalog: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
       opportunities: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
       activities: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],

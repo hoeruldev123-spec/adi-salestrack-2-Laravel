@@ -24,6 +24,10 @@ export const BILLING_PERIODS = ['MONTHLY', 'YEARLY', 'ONE_TIME'] as const
 
 export const LICENSE_TYPES = ['New', 'Renewal', 'Expansion'] as const
 export const ENTITY_STATUSES = ['ACTIVE', 'INACTIVE'] as const
+export const COMPANY_VERIFICATION_OPTIONS = [
+  { value: 'VERIFIED', label: 'Terverifikasi' },
+  { value: 'UNVERIFIED', label: 'Prospek (belum diverifikasi)' },
+]
 
 export const FORECAST_TYPES = ['HISTORICAL', 'OPPORTUNITY', 'COMBINED', 'SCENARIO'] as const
 export const FORECAST_RUN_STATUSES = ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'] as const
@@ -93,6 +97,8 @@ export const STAGE_BADGE_COLORS: Record<string, string> = {
   FAILED: 'bg-red-100 text-red-700',
   ACTIVE: 'bg-emerald-100 text-emerald-700',
   INACTIVE: 'bg-slate-100 text-slate-600',
+  VERIFIED: 'bg-sky-100 text-sky-700',
+  UNVERIFIED: 'bg-amber-100 text-amber-700',
   DONE: 'bg-emerald-100 text-emerald-700',
   DRAFT: 'bg-slate-100 text-slate-600',
   CONFIRMED: 'bg-blue-100 text-blue-700',

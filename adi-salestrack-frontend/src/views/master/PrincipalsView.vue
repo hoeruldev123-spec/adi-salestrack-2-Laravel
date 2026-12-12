@@ -2,6 +2,7 @@
 import { h, onMounted, reactive, ref } from 'vue'
 import { principalsApi, type Principal } from '@/api/principals'
 import { usePagination } from '@/composables/usePagination'
+import { usePermissions } from '@/composables/usePermissions'
 import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
@@ -13,6 +14,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
+const { canDeleteMaster } = usePermissions()
 const { formatDate } = useFormat()
 
 const page = usePagination((params) => principalsApi.list(params))
@@ -116,6 +118,7 @@ onMounted(() => page.load())
         :loading="page.loading"
         action-label="Tambah Principal"
         :show-view="false"
+        :show-delete="canDeleteMaster"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"

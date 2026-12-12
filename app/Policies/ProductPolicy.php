@@ -22,12 +22,12 @@ class ProductPolicy
 
     public function create(User $user): bool
     {
-        return $this->isAdmin($user);
+        return $this->canManageMasterData($user);
     }
 
     public function update(User $user, Product $product): bool
     {
-        return $this->isAdmin($user);
+        return $this->canManageMasterData($user);
     }
 
     public function delete(User $user, Product $product): bool

@@ -31,4 +31,13 @@ trait RoleChecks
     {
         return $this->isAdmin($user) || $this->isManager($user) || $this->isManagement($user);
     }
+
+    /**
+     * Tambah/ubah master data (product, principal, company, price list, dst).
+     * Hapus tetap khusus ADMIN karena data sudah dipakai di transaksi.
+     */
+    public function canManageMasterData(User $user): bool
+    {
+        return $this->isAdmin($user) || $this->isManager($user);
+    }
 }

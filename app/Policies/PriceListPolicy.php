@@ -22,12 +22,12 @@ class PriceListPolicy
 
     public function create(User $user): bool
     {
-        return $this->isAdmin($user);
+        return $this->canManageMasterData($user);
     }
 
     public function update(User $user, PriceList $priceList): bool
     {
-        return $this->isAdmin($user);
+        return $this->canManageMasterData($user);
     }
 
     public function delete(User $user, PriceList $priceList): bool

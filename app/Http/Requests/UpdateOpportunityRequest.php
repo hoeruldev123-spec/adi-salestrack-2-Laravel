@@ -51,9 +51,9 @@ class UpdateOpportunityRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (! $this->has('company_id') && $this->filled('client_name')) {
-            $company = \App\Models\Company::firstOrCreate(
-                ['name' => $this->input('client_name')],
-                ['industry' => 'Technology']
+            $company = \App\Models\Company::resolveByName(
+                (string) $this->input('client_name'),
+                $this->user()
             );
             $this->merge(['company_id' => $company->id]);
         }

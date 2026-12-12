@@ -45,7 +45,7 @@ function isMenuActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
 
-type MenuChild = { label: string; to: string; icon: unknown }
+type MenuChild = { label: string; to: string; icon: unknown; roles?: string[] }
 type MenuItem = { label: string; key: string; to?: string; icon: unknown; children?: MenuChild[] }
 
 const allMenus: MenuItem[] = [
@@ -56,14 +56,14 @@ const allMenus: MenuItem[] = [
     key: 'master',
     icon: Users,
     children: [
-      { label: 'Users', to: '/users', icon: Users },
-      { label: 'Roles', to: '/roles', icon: Shield },
-      { label: 'Companies', to: '/companies', icon: Building2 },
-      { label: 'Principals', to: '/principals', icon: Factory },
-      { label: 'Products', to: '/products', icon: Package },
-      { label: 'Kategori Produk', to: '/product-categories', icon: Tags },
-      { label: 'Spesifikasi Produk', to: '/product-specifications', icon: ClipboardList },
-      { label: 'Price List', to: '/price-lists', icon: BadgeDollarSign },
+      { label: 'Users', to: '/users', icon: Users, roles: ['ADMIN', 'SALES_MANAGER'] },
+      { label: 'Roles', to: '/roles', icon: Shield, roles: ['ADMIN'] },
+      { label: 'Companies', to: '/companies', icon: Building2, roles: ['ADMIN', 'SALES_MANAGER', 'SALES'] },
+      { label: 'Principals', to: '/principals', icon: Factory, roles: ['ADMIN', 'SALES_MANAGER'] },
+      { label: 'Products', to: '/products', icon: Package, roles: ['ADMIN', 'SALES_MANAGER'] },
+      { label: 'Kategori Produk', to: '/product-categories', icon: Tags, roles: ['ADMIN', 'SALES_MANAGER'] },
+      { label: 'Spesifikasi Produk', to: '/product-specifications', icon: ClipboardList, roles: ['ADMIN', 'SALES_MANAGER'] },
+      { label: 'Price List', to: '/price-lists', icon: BadgeDollarSign, roles: ['ADMIN', 'SALES_MANAGER'] },
     ],
   },
   { label: 'Opportunity', key: 'opportunities', to: '/opportunities', icon: Target },
@@ -90,7 +90,12 @@ const allMenus: MenuItem[] = [
   },
 ]
 
-const menus = computed(() => allMenus.filter((m) => auth.canAccess(m.key)))
+const menus = computed(() =>
+  allMenus
+    .filter((m) => auth.canAccess(m.key))
+    .map((m) => (m.children ? { ...m, children: m.children.filter((c) => auth.hasRole(c.roles)) } : m))
+    .filter((m) => !m.children || m.children.length > 0),
+)
 
 // ---------- Breadcrumbs ----------
 // Dibangun dari path aktif dengan logika yang sama seperti isMenuActive:

@@ -42,6 +42,8 @@ Route::prefix('v1')->group(function () {
         Route::get('users/sales', [UserController::class, 'sales'])
             ->middleware('role:ADMIN,SALES_MANAGER,MANAGEMENT');
         Route::apiResource('users', UserController::class);
+        Route::get('companies/duplicates', [CompanyController::class, 'duplicates']);
+        Route::post('companies/{company}/verify', [CompanyController::class, 'verify']);
         Route::apiResource('companies', CompanyController::class);
         Route::apiResource('principals', MasterPrincipalController::class);
         Route::apiResource('product-categories', ProductCategoryController::class)->parameters([

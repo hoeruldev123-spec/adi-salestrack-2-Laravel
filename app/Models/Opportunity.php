@@ -79,9 +79,10 @@ class Opportunity extends Model
 
             // Synchronize client_name and company_id
             if (! $opportunity->company_id && $opportunity->client_name) {
-                $company = Company::firstOrCreate(
-                    ['name' => $opportunity->client_name],
-                    ['industry' => 'Technology']
+                $actor = auth()->user();
+                $company = Company::resolveByName(
+                    $opportunity->client_name,
+                    $actor instanceof User ? $actor : null
                 );
                 $opportunity->company_id = $company->id;
             } elseif ($opportunity->company_id && ! $opportunity->client_name) {

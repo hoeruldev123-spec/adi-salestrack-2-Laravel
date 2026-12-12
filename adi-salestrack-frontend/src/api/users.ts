@@ -15,7 +15,7 @@ export const usersApi = {
     apiList<User>('/users', { params }),
   create: (payload: { name: string; email: string; role_id: number; status: string; password: string }) =>
     apiPost<User>('/users', payload),
-  update: (id: number, payload: { name: string; email: string; role_id: number; status: string }) =>
+  update: (id: number, payload: { name: string; email: string; role_id?: number; status: string }) =>
     apiPut<User>(`/users/${id}`, payload),
   remove: (id: number) => apiDelete(`/users/${id}`),
 }

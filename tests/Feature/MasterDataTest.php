@@ -43,9 +43,9 @@ class MasterDataTest extends TestCase
             ->assertJsonPath('data.name', 'PT Maju Jaya');
     }
 
-    public function test_sales_cannot_create_company(): void
+    public function test_management_cannot_create_company(): void
     {
-        $this->actingAs($this->user(Role::SALES->value), 'sanctum')
+        $this->actingAs($this->user(Role::MANAGEMENT->value), 'sanctum')
             ->postJson('/api/v1/companies', ['name' => 'Test'])
             ->assertForbidden();
     }

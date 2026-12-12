@@ -32,6 +32,11 @@ class UserService
     {
         $user->update($data);
 
+        // Akun yang dinonaktifkan langsung keluar dari semua sesi.
+        if ($user->wasChanged('status') && $user->status !== 'ACTIVE') {
+            $user->tokens()->delete();
+        }
+
         return $user->fresh('role');
     }
 

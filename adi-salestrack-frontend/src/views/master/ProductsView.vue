@@ -5,6 +5,7 @@ import { productsApi, type Product } from '@/api/products'
 import { principalsApi, type Principal } from '@/api/principals'
 import { productCategoriesApi, type ProductCategory } from '@/api/productCategories'
 import { usePagination } from '@/composables/usePagination'
+import { usePermissions } from '@/composables/usePermissions'
 import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
@@ -18,6 +19,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
+const { canDeleteMaster } = usePermissions()
 const { formatRupiah, formatDate } = useFormat()
 
 const page = usePagination((params) => productsApi.list(params))
@@ -147,6 +149,7 @@ onMounted(async () => {
         :loading="page.loading"
         action-label="Tambah Product"
         :show-view="false"
+        :show-delete="canDeleteMaster"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"

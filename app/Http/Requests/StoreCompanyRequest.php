@@ -3,8 +3,12 @@
 namespace App\Http\Requests;
 
 use App\Enums\EntityStatus;
+use App\Enums\Role;
+use App\Models\Company;
+use App\Support\DuplicateCompanyCheck;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreCompanyRequest extends FormRequest
 {
@@ -13,15 +17,47 @@ class StoreCompanyRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('npwp')) {
+            $this->merge(['npwp' => Company::normalizeNpwp($this->input('npwp'))]);
+        }
+    }
+
     public function rules(): array
     {
+        // SALES hanya boleh menambah company sebagai prospek; status aktif/
+        // nonaktif dikelola Sales Manager / Admin.
+        $isSales = $this->user()?->role?->name === Role::SALES->value;
+
         return [
             'name' => ['required', 'string', 'max:255'],
+            'npwp' => ['nullable', 'string', 'regex:/^\d{15,16}$/'],
             'industry' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string'],
-            'status' => ['sometimes', Rule::in(EntityStatus::values())],
+            'status' => $isSales ? ['prohibited'] : ['sometimes', Rule::in(EntityStatus::values())],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'npwp.regex' => 'NPWP harus 15 atau 16 digit.',
+            'status.prohibited' => 'Sales tidak dapat mengatur status company.',
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            fn (Validator $validator) => DuplicateCompanyCheck::apply(
+                $validator,
+                $this->input('name'),
+                $this->input('npwp'),
+                null,
+            ),
         ];
     }
 }

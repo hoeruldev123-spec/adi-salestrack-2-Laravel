@@ -20,14 +20,33 @@ class CompanyPolicy
         return true;
     }
 
+    /**
+     * SALES boleh menambah company (prospek dari leads baru); company tersebut
+     * berstatus belum diverifikasi sampai Sales Manager / Admin memverifikasi.
+     */
     public function create(User $user): bool
     {
-        return $this->isAdmin($user);
+        return $this->canManageMasterData($user) || $this->isSales($user);
     }
 
+    /**
+     * SALES hanya boleh mengubah company yang ia buat sendiri dan belum
+     * diverifikasi. Setelah diverifikasi, perubahan lewat Manager / Admin.
+     */
     public function update(User $user, Company $company): bool
     {
-        return $this->isAdmin($user);
+        if ($this->canManageMasterData($user)) {
+            return true;
+        }
+
+        return $this->isSales($user)
+            && $company->created_by === $user->id
+            && ! $company->isVerified();
+    }
+
+    public function verify(User $user, Company $company): bool
+    {
+        return $this->canManageMasterData($user);
     }
 
     public function delete(User $user, Company $company): bool

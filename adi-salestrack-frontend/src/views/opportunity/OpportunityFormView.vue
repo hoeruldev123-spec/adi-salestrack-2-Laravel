@@ -2,6 +2,8 @@
 import NumberInput from '@/components/common/NumberInput.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import DatePicker from '@/components/common/DatePicker.vue'
+import CompanyQuickCreate from '@/components/company/CompanyQuickCreate.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { opportunitiesApi, type OpportunityItem } from '@/api/opportunities'
@@ -25,6 +27,25 @@ const router = useRouter()
 const ui = useUiStore()
 const auth = useAuthStore()
 const { formatRupiah } = useFormat()
+const { canCreateCompany } = usePermissions()
+const quickCreateOpen = ref(false)
+
+const companyOptions = computed(() =>
+  companies.value.map((c) => ({
+    value: c.id,
+    label: c.name,
+    hint: c.verification_status === 'UNVERIFIED' ? 'Prospek' : undefined,
+  })),
+)
+
+function onCompanyCreated(company: Company) {
+  if (!companies.value.some((c) => c.id === company.id)) {
+    companies.value = [company, ...companies.value]
+  }
+  form.company_id = company.id
+  form.client_name = company.name
+  delete fieldErrors.company_id
+}
 
 const isEdit = computed(() => !!route.params.id)
 const opportunityId = computed(() => Number(route.params.id))
@@ -201,8 +222,13 @@ onMounted(async () => {
 
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
-              <label class="label">Company *</label>
-              <BaseSelect v-model="form.company_id" :options="companies.map((c) => ({ value: c.id, label: c.name }))" placeholder="Pilih company" :invalid="!!fieldErrors.company_id" @change="onCompanyChange" />
+              <div class="mb-1 flex items-center justify-between">
+                <label class="label !mb-0">Company *</label>
+                <button v-if="canCreateCompany" type="button" class="text-xs font-medium text-primary-600 hover:text-primary-700" @click="quickCreateOpen = true">
+                  + Company baru
+                </button>
+              </div>
+              <BaseSelect v-model="form.company_id" :options="companyOptions" placeholder="Pilih company" :invalid="!!fieldErrors.company_id" @change="onCompanyChange" />
               <p v-if="fieldErrors.company_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.company_id }}</p>
             </div>
             <div>
@@ -327,5 +353,12 @@ onMounted(async () => {
         </template>
       </form>
     </div>
+
+    <CompanyQuickCreate
+      :open="quickCreateOpen"
+      @close="quickCreateOpen = false"
+      @created="onCompanyCreated"
+      @selected="onCompanyCreated"
+    />
   </div>
 </template>
