@@ -8,6 +8,8 @@ import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import { ENTITY_STATUSES, badgeColor, roleNameOf } from '@/constants'
+import UserAvatar from '@/components/common/UserAvatar.vue'
+import { GENDER_OPTIONS, type AvatarSubject, type Gender } from '@/utils/avatar'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
@@ -35,10 +37,23 @@ const form = reactive({
   role: 'SALES',
   status: 'ACTIVE',
   password: '',
+  gender: null as Gender | null,
+  position: '',
 })
 
 const columns: ColumnDef[] = [
-  { key: 'name', label: 'Nama', render: (r) => r.name },
+  {
+    key: 'name',
+    label: 'Nama',
+    render: (r) =>
+      h('div', { class: 'flex items-center gap-3' }, [
+        h(UserAvatar, { user: r as AvatarSubject, size: 'sm' }),
+        h('div', { class: 'min-w-0' }, [
+          h('p', { class: 'truncate font-medium text-slate-900' }, r.name as string),
+          r.position ? h('p', { class: 'truncate text-xs text-slate-500' }, r.position as string) : null,
+        ]),
+      ]),
+  },
   { key: 'email', label: 'Email', render: (r) => r.email },
   { key: 'role', label: 'Role', render: (r) => h(BaseBadge, { value: roleNameOf(r.role) }) },
   { key: 'status', label: 'Status', render: (r) => h(BaseBadge, { value: r.status as string }) },
@@ -68,7 +83,7 @@ function roleIdOf(roleName: string): number {
 
 function openCreate() {
   editing.value = null
-  Object.assign(form, { name: '', email: '', role: 'SALES', status: 'ACTIVE', password: '' })
+  Object.assign(form, { name: '', email: '', role: 'SALES', status: 'ACTIVE', password: '', gender: null, position: '' })
   Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
   modalOpen.value = true
 }
@@ -81,6 +96,8 @@ function openEdit(row: Record<string, unknown>) {
     role: roleNameOf(row.role) || 'SALES',
     status: row.status ?? 'ACTIVE',
     password: '',
+    gender: (row.gender as Gender | null) ?? null,
+    position: (row.position as string | null) ?? '',
   })
   Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
   modalOpen.value = true
@@ -95,6 +112,8 @@ async function save() {
         name: form.name,
         email: form.email,
         status: form.status,
+        gender: form.gender,
+        position: form.position.trim() || null,
         ...(isAdmin.value ? { role_id: roleIdOf(form.role) } : {}),
       })
       ui.celebrate('update', 'User berhasil diperbarui')
@@ -105,13 +124,15 @@ async function save() {
         role_id: roleIdOf(form.role),
         status: form.status,
         password: form.password,
+        gender: form.gender,
+        position: form.position.trim() || null,
       })
       ui.celebrate('create', 'User berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
   } catch (e) {
-    for (const f of ['name', 'email', 'role_id', 'status', 'password']) {
+    for (const f of ['name', 'email', 'role_id', 'status', 'password', 'gender', 'position']) {
       const msg = getFieldError(e, f)
       if (msg) fieldErrors[f] = msg
     }
@@ -195,6 +216,19 @@ void badgeColor
           <div>
             <label class="label">Status</label>
             <BaseSelect v-model="form.status" :options="ENTITY_STATUSES" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="label">Jenis Kelamin</label>
+            <BaseSelect v-model="form.gender" :options="GENDER_OPTIONS" placeholder="Pilih jenis kelamin" :invalid="!!fieldErrors.gender" />
+            <p v-if="form.role === 'SALES'" class="mt-1 text-xs text-slate-500">Menentukan foto profil sales (pria/wanita).</p>
+            <p v-if="fieldErrors.gender" class="mt-1 text-xs text-red-600">{{ fieldErrors.gender }}</p>
+          </div>
+          <div>
+            <label class="label">Jabatan</label>
+            <input v-model="form.position" class="input" maxlength="100" placeholder="mis. Account Executive" />
+            <p v-if="fieldErrors.position" class="mt-1 text-xs text-red-600">{{ fieldErrors.position }}</p>
           </div>
         </div>
         <div v-if="!editing">

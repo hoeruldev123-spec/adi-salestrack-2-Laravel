@@ -9,6 +9,7 @@ use App\Http\Resources\UserResource;
 use App\Services\Sales\SalesPerformanceService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class ProfileController extends Controller
 {
@@ -32,12 +33,23 @@ class ProfileController extends Controller
         $user = $request->user();
 
         $data = $request->validated();
+        unset($data['current_password']);
 
-        if (empty($data['password'])) {
+        $passwordChanged = ! empty($data['password']);
+        if (! $passwordChanged) {
             unset($data['password']);
         }
 
         $user->update($data);
+
+        // Setelah ganti password, sesi (token) di perangkat lain dicabut;
+        // sesi yang sedang dipakai tetap aktif.
+        if ($passwordChanged) {
+            $current = $user->currentAccessToken();
+            $user->tokens()
+                ->when($current instanceof PersonalAccessToken, fn ($q) => $q->where('id', '!=', $current->getKey()))
+                ->delete();
+        }
 
         return ApiResponse::success(
             new UserResource($user->fresh('role')),

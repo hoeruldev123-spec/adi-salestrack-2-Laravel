@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\Api\V1\AvatarController;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Storage;
 
 class UserService
 {
@@ -42,7 +44,12 @@ class UserService
 
     public function delete(User $user): void
     {
+        $upload = $user->avatar_upload;
         $user->delete();
+
+        if ($upload) {
+            Storage::disk('public')->delete(AvatarController::DIR.'/'.$upload);
+        }
     }
 
     public function roles(): Collection

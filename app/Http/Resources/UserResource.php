@@ -19,6 +19,13 @@ class UserResource extends JsonResource
                 'description' => $this->role->description,
             ]),
             'status' => $this->status,
+            'gender' => $this->gender,
+            'phone' => $this->phone,
+            'position' => $this->position,
+            'address' => $this->address,
+            'bio' => $this->bio,
+            'avatar' => $this->avatar,
+            'avatar_upload' => $this->avatar_upload,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];

@@ -38,6 +38,7 @@ use App\Services\Forecast\HistoricalForecastService;
 use App\Services\Forecast\MonteCarloService;
 use App\Services\Forecast\OpportunityForecastService;
 use App\Services\Forecast\RecommendationService;
+use App\Support\GenderGuesser;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -142,6 +143,7 @@ class DatabaseSeeder extends Seeder
                 'password' => $password,
                 'role_id' => $roles[RoleEnum::SALES->value]->id,
                 'status' => UserStatus::ACTIVE->value,
+                'gender' => $rep['gender'] ?? GenderGuesser::guess($rep['name']),
             ]);
             $sales[$rep['name']] = $user;
         }

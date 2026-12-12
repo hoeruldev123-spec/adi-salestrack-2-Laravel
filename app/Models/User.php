@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'role_id', 'status'])]
+#[Fillable(['name', 'email', 'password', 'role_id', 'status', 'gender', 'phone', 'position', 'address', 'bio', 'avatar', 'avatar_upload'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -60,6 +60,22 @@ class User extends Authenticatable
     public function salesActivities(): HasMany
     {
         return $this->hasMany(Activity::class);
+    }
+
+    /**
+     * Data ringkas untuk menampilkan nama + foto profil (dashboard, ranking).
+     * Frontend memilih foto dari role/gender/avatar/avatar_upload.
+     */
+    public function avatarSummary(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'role' => $this->role?->name,
+            'gender' => $this->gender,
+            'avatar' => $this->avatar,
+            'avatar_upload' => $this->avatar_upload,
+        ];
     }
 
     public function hasRole(string $role): bool

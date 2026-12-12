@@ -14,6 +14,10 @@ export interface RecentOpportunity {
 export interface TopSales {
   user_id: number
   name: string
+  role?: string | null
+  gender?: string | null
+  avatar?: string | null
+  avatar_upload?: string | null
   revenue: number
   win_count: number
   win_rate: number
@@ -146,6 +150,10 @@ function mapTopSales(raw: RawPerformance['by_salesperson']): TopSales[] {
   return (raw ?? []).map((s: any) => ({
     user_id: s.user?.id ?? 0,
     name: s.user?.name ?? 'Unknown',
+    role: s.user?.role ?? 'SALES',
+    gender: s.user?.gender ?? null,
+    avatar: s.user?.avatar ?? null,
+    avatar_upload: s.user?.avatar_upload ?? null,
     revenue: s.revenue ?? 0,
     win_count: s.win_count ?? s.deals ?? 0,
     win_rate: s.win_rate ?? 0,
@@ -233,6 +241,10 @@ export const analyticsApi = {
       sales: (raw.by_salesperson ?? []).map((s: any) => ({
         user_id: s.user?.id ?? 0,
         name: s.user?.name ?? 'Unknown',
+    role: s.user?.role ?? 'SALES',
+    gender: s.user?.gender ?? null,
+    avatar: s.user?.avatar ?? null,
+    avatar_upload: s.user?.avatar_upload ?? null,
         revenue: s.revenue ?? 0,
         opportunities_count: s.opportunities_count ?? s.deals ?? 0,
         win_count: s.win_count ?? s.deals ?? 0,

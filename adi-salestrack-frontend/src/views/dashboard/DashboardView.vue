@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/common/UserAvatar.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { analyticsApi } from '@/api/analytics'
@@ -176,9 +177,7 @@ onMounted(load)
         <ul v-else class="divide-y divide-slate-100">
           <li v-for="s in (data?.top_sales ?? []).slice(0, 5)" :key="s.user_id" class="flex items-center justify-between gap-3 px-5 py-3">
             <div class="flex min-w-0 items-center gap-3">
-              <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 text-xs font-semibold text-primary-700">
-                {{ s.name?.charAt(0) }}
-              </div>
+              <UserAvatar :user="{ id: s.user_id, name: s.name, role: s.role, gender: s.gender, avatar: s.avatar, avatar_upload: s.avatar_upload }" size="sm" />
               <div class="min-w-0">
                 <p class="truncate text-sm font-medium text-slate-800">{{ s.name }}</p>
                 <p class="text-xs text-slate-500">{{ s.win_count ?? 0 }} won · {{ formatPercent(s.win_rate) }} win rate</p>

@@ -17,6 +17,13 @@ export interface AuthUser {
   email: string
   role: Role | RoleObject | string
   status: string
+  gender?: 'MALE' | 'FEMALE' | null
+  phone?: string | null
+  position?: string | null
+  address?: string | null
+  bio?: string | null
+  avatar?: string | null
+  avatar_upload?: string | null
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -50,6 +57,11 @@ export const useAuthStore = defineStore('auth', () => {
     } catch {
       clearSession()
     }
+  }
+
+  /** Perbarui data user di store (mis. setelah edit profil) tanpa login ulang. */
+  function setUser(next: AuthUser) {
+    user.value = { ...(user.value ?? {}), ...next } as AuthUser
   }
 
   async function logout() {
@@ -104,6 +116,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     fetchMe,
+    setUser,
     setSession,
     clearSession,
     hasRole,

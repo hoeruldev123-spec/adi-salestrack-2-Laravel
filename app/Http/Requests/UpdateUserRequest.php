@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Gender;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Models\User;
@@ -31,6 +32,9 @@ class UpdateUserRequest extends FormRequest
             && $target->role?->name === Role::SALES->value;
 
         return [
+            'gender' => ['sometimes', 'nullable', Rule::in(Gender::values())],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s.]{6,30}$/'],
+            'position' => ['sometimes', 'nullable', 'string', 'max:100'],
             'name' => ['sometimes', 'string', 'max:255'],
             'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target)],
             // Manager tidak boleh mengganti password akun orang lain.

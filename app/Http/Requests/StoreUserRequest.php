@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Gender;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Models\Role as RoleModel;
@@ -27,6 +28,9 @@ class StoreUserRequest extends FormRequest
         }
 
         return [
+            'gender' => ['sometimes', 'nullable', Rule::in(Gender::values())],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s.]{6,30}$/'],
+            'position' => ['sometimes', 'nullable', 'string', 'max:100'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],

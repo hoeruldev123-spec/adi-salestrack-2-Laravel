@@ -53,8 +53,7 @@ class SalesPerformanceService
             ->map(fn (array $row) => [
                 'rank' => $row['performance']['rank'],
                 'user' => [
-                    'id' => $row['user']->id,
-                    'name' => $row['user']->name,
+                    ...$row['user']->avatarSummary(),
                     'email' => $row['user']->email,
                 ],
                 'win_rate' => $row['performance']['win_rate'],
@@ -116,7 +115,8 @@ class SalesPerformanceService
         return User::query()
             ->whereHas('role', fn ($query) => $query->where('name', Role::SALES->value))
             ->where('status', 'ACTIVE')
+            ->with('role:id,name')
             ->orderBy('id')
-            ->get(['id', 'name', 'email', 'status']);
+            ->get(['id', 'name', 'email', 'status', 'role_id', 'gender', 'avatar', 'avatar_upload']);
     }
 }

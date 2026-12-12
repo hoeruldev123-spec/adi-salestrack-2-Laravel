@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ActivityController;
 use App\Http\Controllers\Api\V1\ActivityLogController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\ForecastEvaluationController;
@@ -34,9 +35,16 @@ Route::prefix('v1')->group(function () {
         Route::get('me', [AuthController::class, 'me'])->middleware('auth:sanctum');
     });
 
+    // Foto profil unggahan (publik agar bisa dipakai di <img>; nama file acak).
+    Route::get('avatars/{file}', [AvatarController::class, 'show'])
+        ->where('file', '[0-9]+-[a-z0-9]{32}\.(jpg|png|webp)')
+        ->name('avatars.show');
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('profile', [ProfileController::class, 'show']);
         Route::put('profile', [ProfileController::class, 'update']);
+        Route::post('profile/avatar', [AvatarController::class, 'store'])->middleware('throttle:20,1');
+        Route::delete('profile/avatar', [AvatarController::class, 'destroy']);
 
         Route::get('roles', [RoleController::class, 'index']);
         Route::get('users/sales', [UserController::class, 'sales'])

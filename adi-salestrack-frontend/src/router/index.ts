@@ -111,6 +111,12 @@ const router = createRouter({
           meta: { title: 'Edit Opportunity', roles: ['ADMIN', 'SALES', 'SALES_MANAGER'], menu: 'opportunities' },
         },
         {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('@/views/profile/ProfileView.vue'),
+          meta: { title: 'Profil Saya', roles: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'] },
+        },
+        {
           path: 'activities',
           name: 'activities',
           component: () => import('@/views/activity/ActivityListView.vue'),

@@ -61,6 +61,28 @@ let feedbackTimer: ReturnType<typeof setTimeout> | null = null
 
 export const useUiStore = defineStore('ui', () => {
   const sidebarOpen = ref(true)
+
+  /** Sidebar desktop diciutkan jadi rail ikon. Diingat per browser. */
+  const SIDEBAR_KEY = 'salestrack.sidebarCollapsed'
+  const sidebarCollapsed = ref(readSidebarCollapsed())
+  function readSidebarCollapsed(): boolean {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === '1'
+    } catch {
+      return false
+    }
+  }
+  function setSidebarCollapsed(value: boolean) {
+    sidebarCollapsed.value = value
+    try {
+      localStorage.setItem(SIDEBAR_KEY, value ? '1' : '0')
+    } catch {
+      // localStorage tidak tersedia (mode privat) -> cukup simpan di memori
+    }
+  }
+  function toggleSidebar() {
+    setSidebarCollapsed(!sidebarCollapsed.value)
+  }
   const toasts = ref<Toast[]>([])
   const feedback = ref<FeedbackState | null>(null)
   const confirm = ref<ConfirmState>({
@@ -134,6 +156,9 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     sidebarOpen,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    toggleSidebar,
     toasts,
     feedback,
     confirm,

@@ -228,7 +228,7 @@ class AnalyticsService
 
         $bySalesperson = (clone $transactions)
             ->select('user_id', DB::raw('COUNT(*) as deals'), DB::raw('SUM(total_amount) as revenue'))
-            ->with('user:id,name')
+            ->with(['user:id,name,role_id,gender,avatar,avatar_upload', 'user.role:id,name'])
             ->groupBy('user_id')
             ->orderByDesc('revenue')
             ->get()
@@ -239,7 +239,7 @@ class AnalyticsService
                 $winRate = $oppCount > 0 ? round(($wonCount / $oppCount) * 100, 2) : 100.0;
 
                 return [
-                    'user' => $row->user ? ['id' => $row->user->id, 'name' => $row->user->name] : null,
+                    'user' => $row->user?->avatarSummary(),
                     'deals' => $row->deals,
                     'opportunities_count' => $oppCount,
                     'win_count' => $wonCount,
@@ -353,12 +353,12 @@ class AnalyticsService
     {
         return (clone $base)
             ->select('user_id', DB::raw('SUM(total_amount) as revenue'))
-            ->with('user:id,name')
+            ->with(['user:id,name,role_id,gender,avatar,avatar_upload', 'user.role:id,name'])
             ->groupBy('user_id')
             ->orderByDesc('revenue')
             ->get()
             ->map(fn ($row) => [
-                'user' => $row->user ? ['id' => $row->user->id, 'name' => $row->user->name] : null,
+                'user' => $row->user?->avatarSummary(),
                 'revenue' => (float) $row->revenue,
             ])
             ->values();
