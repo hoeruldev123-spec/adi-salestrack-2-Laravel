@@ -22,7 +22,7 @@ class RecommendationService
 
         $opportunities = $this->opportunities->opportunities($run);
         $thresholds = $this->thresholds($run);
-        $now = now();
+        $now = $this->referenceDate($run);
         $rows = [];
 
         foreach ($opportunities as $opportunity) {
@@ -173,6 +173,24 @@ class RecommendationService
             'LOW' => (int) ($counts['LOW'] ?? 0),
             'TOTAL' => array_sum(array_map('intval', $counts)),
         ];
+    }
+
+    /**
+     * Tanggal acuan untuk aturan "closing mendekat" dan "tidak aktif".
+     * Run yang seluruh periodenya sudah lewat (mis. data penelitian per
+     * snapshot) dinilai per sehari sebelum periode prediksi dimulai, bukan
+     * per hari ini, supaya rekomendasi mencerminkan kondisi saat prediksi dibuat.
+     */
+    public function referenceDate(ForecastRun $run): Carbon
+    {
+        $now = now();
+        $forecastEnd = $run->forecastEnd()->copy()->endOfDay();
+
+        if ($now->gt($forecastEnd)) {
+            return $run->forecastStart()->copy()->subDay()->endOfDay();
+        }
+
+        return $now;
     }
 
     public function thresholds(ForecastRun $run): array

@@ -22,6 +22,18 @@ class ForecastConfigurationService
         $openOpportunities = Opportunity::query()
             ->where('status', OpportunityStatus::OPEN->value);
 
+        // Default periode mengikuti target closing deal open. Jika semua deal
+        // open dijadwalkan closing sebelum hari ini (data penelitian/snapshot),
+        // usulkan periode yang mencakup closing date tersebut agar run
+        // opportunity tidak kosong.
+        $closeDates = (clone $openOpportunities)
+            ->selectRaw('MIN(COALESCE(closing_date, expected_close_date)) as first_close, MAX(COALESCE(closing_date, expected_close_date)) as last_close')
+            ->first();
+        if ($closeDates?->last_close && Carbon::parse($closeDates->last_close)->lt($forecastStart)) {
+            $forecastStart = Carbon::parse($closeDates->first_close)->startOfMonth();
+            $forecastEnd = Carbon::parse($closeDates->last_close)->endOfMonth();
+        }
+
         $categories = array_values(array_filter(
             ProductType::values(),
             fn ($type) => $type !== ProductType::PRODUCT->value

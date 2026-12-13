@@ -413,4 +413,46 @@ class ForecastModuleTest extends TestCase
         $this->assertSame('30.00', $history->previous_probability);
         $this->assertSame('70.00', $history->current_probability);
     }
+
+    public function test_configuration_suggests_period_covering_past_open_deals(): void
+    {
+        $this->travelTo('2026-12-13');
+        $manager = $this->manager();
+        foreach (['2025-10-17', '2025-12-30'] as $close) {
+            Opportunity::factory()->create([
+                'user_id' => $manager->id,
+                'status' => OpportunityStatus::OPEN->value,
+                'closing_date' => $close,
+                'expected_close_date' => $close,
+            ]);
+        }
+
+        $this->actingAs($manager, 'sanctum')
+            ->getJson('/api/v1/forecasting/configuration')
+            ->assertOk()
+            ->assertJsonPath('data.forecast_period.suggested_start', '2025-10-01')
+            ->assertJsonPath('data.forecast_period.suggested_end', '2025-12-31')
+            ->assertJsonPath('data.historical_period.available_end', '2025-09-30');
+    }
+
+    public function test_recommendations_for_past_period_use_day_before_forecast_start(): void
+    {
+        $this->travelTo('2026-12-13');
+        $run = new \App\Models\ForecastRun([
+            'forecast_start_date' => '2025-10-01',
+            'forecast_end_date' => '2025-12-31',
+            'period_start' => '2025-10-01',
+            'period_end' => '2025-12-31',
+        ]);
+        $service = app(\App\Services\Forecast\RecommendationService::class);
+        $this->assertSame('2025-09-30', $service->referenceDate($run)->toDateString());
+
+        $current = new \App\Models\ForecastRun([
+            'forecast_start_date' => '2026-12-01',
+            'forecast_end_date' => '2027-02-28',
+            'period_start' => '2026-12-01',
+            'period_end' => '2027-02-28',
+        ]);
+        $this->assertSame('2026-12-13', $service->referenceDate($current)->toDateString());
+    }
 }
