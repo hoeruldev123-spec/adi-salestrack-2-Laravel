@@ -6,6 +6,7 @@ use App\Enums\ForecastType;
 use App\Enums\TransactionStatus;
 use App\Models\ForecastRun;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Models\ForecastSimulation;
 use Illuminate\Support\Collection;
 
@@ -274,6 +275,18 @@ class ForecastResultService
      */
     private function historicalShares(ForecastRun $run, string $groupBy): array
     {
+        try {
+            return $this->computeHistoricalShares($run, $groupBy);
+        } catch (\Throwable $exception) {
+            // A breakdown must never take the whole results page down.
+            report($exception);
+
+            return [];
+        }
+    }
+
+    private function computeHistoricalShares(ForecastRun $run, string $groupBy): array
+    {
         $result = $run->result()->first();
         $projected = $result ? (float) ($result->p50 ?? $result->median ?? 0) : 0.0;
 
@@ -289,60 +302,71 @@ class ForecastResultService
                 $end->toDateString(),
             ]);
 
-        if ($groupBy === 'principal') {
-            $rows = $query->leftJoin('principals', 'principals.id', '=', 'products.principal_id')
-                ->select(
-                    'principals.id as group_id',
-                    'principals.name as group_label',
-                    DB::raw('SUM(sales_transaction_items.subtotal) as revenue'),
-                    DB::raw('COUNT(DISTINCT sales_transactions.id) as trx_count')
-                )
-                ->groupBy('principals.id', 'principals.name')
-                ->get();
-        } else {
-            $rows = $query->select(
-                DB::raw('UPPER(COALESCE(products.product_type, products.type)) as group_id'),
-                DB::raw('UPPER(COALESCE(products.product_type, products.type)) as group_label'),
-                DB::raw('SUM(sales_transaction_items.subtotal) as revenue'),
-                DB::raw('COUNT(DISTINCT sales_transactions.id) as trx_count')
-            )
-                ->groupBy(DB::raw('UPPER(COALESCE(products.product_type, products.type))'))
-                ->get();
+        // Aggregate in PHP (no GROUP BY on expressions) so the query behaves
+        // the same on MySQL (ONLY_FULL_GROUP_BY) and SQLite.
+        $typeColumns = array_values(array_filter(
+            ['product_type', 'type'],
+            fn (string $column) => Schema::hasColumn('products', $column)
+        ));
+
+        $columns = [
+            'sales_transactions.id as trx_id',
+            'sales_transaction_items.subtotal as amount',
+            'products.principal_id as principal_id',
+            'principals.name as principal_name',
+        ];
+        foreach ($typeColumns as $column) {
+            $columns[] = "products.{$column} as type_{$column}";
         }
 
-        $total = (float) $rows->sum('revenue');
+        $rows = $query->leftJoin('principals', 'principals.id', '=', 'products.principal_id')
+            ->select($columns)
+            ->get();
+
+        $buckets = [];
+        foreach ($rows as $row) {
+            if ($groupBy === 'principal') {
+                $key = $row->principal_id !== null ? (string) $row->principal_id : 'UNASSIGNED';
+                $label = $row->principal_name ?: 'Unassigned';
+            } else {
+                $type = null;
+                foreach ($typeColumns as $column) {
+                    $value = $row->{"type_{$column}"} ?? null;
+                    if ($value !== null && $value !== '') {
+                        $type = strtoupper((string) $value);
+                        break;
+                    }
+                }
+                $key = in_array($type, ['LICENSE', 'HARDWARE', 'CLOUD', 'SERVICE'], true) ? $type : 'OTHER';
+                $label = $key;
+            }
+
+            $buckets[$key] ??= ['id' => $key, 'label' => $label, 'revenue' => 0.0, 'trx' => []];
+            $buckets[$key]['revenue'] += (float) $row->amount;
+            $buckets[$key]['trx'][$row->trx_id] = true;
+        }
+
+        $total = array_sum(array_column($buckets, 'revenue'));
         if ($total <= 0) {
             return [];
         }
 
         $groups = [];
-        foreach ($rows as $row) {
-            $revenue = (float) $row->revenue;
-            if ($groupBy === 'principal') {
-                $groups[] = [
-                    'principal_id' => $row->group_id !== null ? (int) $row->group_id : null,
-                    'principal' => $row->group_label ?: 'Unassigned',
-                    'opportunity_count' => (int) $row->trx_count,
-                    'estimated_value' => round($revenue, 2),
-                    'expected_revenue' => round($projected * $revenue / $total, 2),
-                    'share' => round($revenue / $total, 4),
-                ];
-            } else {
-                $category = in_array($row->group_label, ['LICENSE', 'HARDWARE', 'CLOUD', 'SERVICE'], true)
-                    ? $row->group_label
-                    : 'OTHER';
-                $groups[$category] ??= [
-                    'category' => $category,
-                    'opportunity_count' => 0,
-                    'estimated_value' => 0.0,
-                    'expected_revenue' => 0.0,
-                    'share' => 0.0,
-                ];
-                $groups[$category]['opportunity_count'] += (int) $row->trx_count;
-                $groups[$category]['estimated_value'] = round($groups[$category]['estimated_value'] + $revenue, 2);
-                $groups[$category]['expected_revenue'] = round($groups[$category]['expected_revenue'] + $projected * $revenue / $total, 2);
-                $groups[$category]['share'] = round($groups[$category]['share'] + $revenue / $total, 4);
-            }
+        foreach ($buckets as $bucket) {
+            $revenue = $bucket['revenue'];
+            $entry = $groupBy === 'principal'
+                ? [
+                    'principal_id' => $bucket['id'] === 'UNASSIGNED' ? null : (int) $bucket['id'],
+                    'principal' => $bucket['label'],
+                ]
+                : ['category' => $bucket['label']];
+
+            $groups[] = $entry + [
+                'opportunity_count' => count($bucket['trx']),
+                'estimated_value' => round($revenue, 2),
+                'expected_revenue' => round($projected * $revenue / $total, 2),
+                'share' => round($revenue / $total, 4),
+            ];
         }
 
         $groups = array_values($groups);

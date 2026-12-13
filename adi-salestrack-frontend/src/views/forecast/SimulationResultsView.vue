@@ -37,7 +37,7 @@ function queryRunId(): number | null {
 }
 const newRunId = ref<number | null>(queryRunId())
 const ui = useUiStore()
-const { formatRupiah, formatRupiahCompact, formatNumber, formatPercent } = useFormat()
+const { formatRupiah, formatRupiahCompact, formatNumber, formatPercent, formatDate } = useFormat()
 
 const runs = ref<ForecastRun[]>([])
 const selectedRunId = ref<number | null>(null)
@@ -108,6 +108,15 @@ watch(selectedRunId, (newId) => {
 
 const currentRun = computed(() => runs.value.find((r) => r.id === selectedRunId.value))
 const isHistoricalRun = computed(() => currentRun.value?.forecast_type === 'HISTORICAL')
+
+// Periode prediksi run terpilih, dipakai untuk label target & banner (bukan teks tetap)
+const forecastPeriodLabel = computed(() => {
+  const run = currentRun.value
+  const start = run?.forecast_start_date ?? run?.period_start
+  const end = run?.forecast_end_date ?? run?.period_end
+  if (!start || !end) return '-'
+  return `${formatDate(start)} s.d. ${formatDate(end)}`
+})
 
 const scenarios = computed(() => {
   const r = result.value
@@ -255,7 +264,12 @@ onMounted(loadRuns)
               {{ totalRecsCount }} Saran Rekomendasi Preskriptif Telah Dihasilkan Secara Otomatis
             </h3>
             <p class="mt-1 text-xs text-slate-600 leading-relaxed">
-              Algoritma preskriptif telah menganalisis seluruh opportunity Q1 2026 berdasarkan nilai proyek, probabilitas keberhasilan, dan batas closing date. Rekomendasi siap ditindaklanjuti oleh Sales dan Sales Manager untuk memaksimalkan win rate dan memitigasi risiko.
+              <template v-if="isHistoricalRun">
+                Run ini memakai metode historis (data penjualan masa lalu), sehingga tidak menganalisis opportunity aktif dan tidak menghasilkan rekomendasi. Rekomendasi preskriptif muncul dari run berbasis pipeline opportunity.
+              </template>
+              <template v-else>
+                Algoritma preskriptif menganalisis opportunity aktif periode {{ forecastPeriodLabel }} berdasarkan nilai proyek, probabilitas keberhasilan, dan batas closing date. Rekomendasi siap ditindaklanjuti oleh Sales dan Sales Manager.
+              </template>
             </p>
           </div>
         </div>
@@ -333,15 +347,16 @@ onMounted(loadRuns)
       <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Target Revenue</p>
         <p class="mt-1 text-lg font-bold text-slate-800">
-          <MoneyValue :value="currentRun?.target_revenue || 3500000000" />
+          <MoneyValue v-if="currentRun?.target_revenue" :value="currentRun.target_revenue" />
+          <span v-else>-</span>
         </p>
-        <p class="text-[11px] text-slate-400">Target Kuartal 1 2026</p>
+        <p class="truncate text-[11px] text-slate-400" :title="forecastPeriodLabel">Target periode {{ forecastPeriodLabel }}</p>
       </div>
 
       <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Target Probability</p>
         <p class="mt-1 text-lg font-bold text-emerald-600">
-          {{ formatPercent(result?.target_probability || 100, 1) }}
+          {{ result?.target_probability != null ? formatPercent(result.target_probability, 1) : '-' }}
         </p>
         <p class="text-[11px] text-slate-400">Peluang mencapai target revenue</p>
       </div>
@@ -349,17 +364,19 @@ onMounted(loadRuns)
       <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Pipeline Opportunity</p>
         <p class="mt-1 text-lg font-bold text-slate-800">
-          {{ result?.total_opportunities || 31 }} Deals
+          <template v-if="isHistoricalRun">Data Historis</template>
+          <template v-else>{{ result?.total_opportunities ?? 0 }} Deals</template>
         </p>
-        <p class="truncate text-[11px] tabular-nums text-slate-400" :title="formatRupiah(result?.total_opportunity_value || 15875000000)">Nilai: {{ formatRupiahCompact(result?.total_opportunity_value || 15875000000) }} <span class="text-slate-300">·</span> {{ formatRupiah(result?.total_opportunity_value || 15875000000) }}</p>
+        <p v-if="isHistoricalRun" class="truncate text-[11px] text-slate-400">Metode historis tidak memakai pipeline opportunity</p>
+        <p v-else class="truncate text-[11px] tabular-nums text-slate-400" :title="formatRupiah(result?.total_opportunity_value ?? 0)">Nilai: {{ formatRupiahCompact(result?.total_opportunity_value ?? 0) }} <span class="text-slate-300">·</span> {{ formatRupiah(result?.total_opportunity_value ?? 0) }}</p>
       </div>
 
       <div class="card min-w-0 p-4">
         <p class="text-xs text-slate-500 font-medium">Tingkat Keyakinan (CI)</p>
         <p class="mt-1 truncate text-lg font-bold text-slate-800">
-          {{ currentRun?.confidence_level || 90 }}% <span class="text-sm font-semibold text-slate-500">Confidence Level</span>
+          {{ currentRun?.confidence_level ?? '-' }}% <span class="text-sm font-semibold text-slate-500">Confidence Level</span>
         </p>
-        <p class="text-[11px] text-slate-400">{{ formatNumber(currentRun?.simulation_count || 10000) }} iterasi</p>
+        <p class="text-[11px] text-slate-400">{{ formatNumber(currentRun?.simulation_count ?? 0) }} iterasi</p>
       </div>
     </div>
 
