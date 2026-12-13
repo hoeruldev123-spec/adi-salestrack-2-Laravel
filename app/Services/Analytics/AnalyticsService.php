@@ -13,14 +13,15 @@ use Illuminate\Support\Facades\DB;
 
 class AnalyticsService
 {
-    public function dashboard(?string $year = null, ?User $authUser = null): array
+    public function dashboard(array|string|null $filters = null, ?User $authUser = null): array
     {
-        $year = $year ?: 'ALL';
-        $isAll = strtoupper((string) $year) === 'ALL';
-        $from = $isAll ? null : "{$year}-01-01";
-        $to = $isAll ? null : "{$year}-12-31";
+        $period = $this->period($filters);
+        $isAll = $period === null;
+        $year = $isAll ? 'ALL' : ($period[0] === $period[1] ? (string) $period[0] : "{$period[0]}-{$period[1]}");
+        $from = $isAll ? null : "{$period[0]}-01-01";
+        $to = $isAll ? null : "{$period[1]}-12-31";
 
-        $isSales = $authUser && ($authUser->role?->name === 'SALES' || $authUser->role_id === 2);
+        $isSales = $authUser && ($authUser->role?->name === 'SALES');
 
         $paidTransactions = SalesTransaction::query()
             ->where('status', TransactionStatus::PAID->value)
@@ -30,16 +31,12 @@ class AnalyticsService
         $totalRevenue = (float) (clone $paidTransactions)->sum('total_amount');
 
         $openOpportunities = Opportunity::where('status', OpportunityStatus::OPEN->value)
+            ->tap(fn ($q) => $this->openIn($q, $period))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
         $totalPipeline = (float) (clone $openOpportunities)->sum('value');
 
         $wonOpportunities = Opportunity::where('status', OpportunityStatus::WON->value)
-            ->when(! $isAll, function ($q) use ($year) {
-                $q->where(function ($sub) use ($year) {
-                    $sub->whereYear('closing_date', $year)
-                        ->orWhere(fn ($q2) => $q2->whereNull('closing_date')->whereYear('expected_close_date', $year));
-                });
-            })
+            ->tap(fn ($q) => $this->closedIn($q, $period))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
         $wonRevenue = (float) (clone $wonOpportunities)->sum('value');
 
@@ -47,12 +44,7 @@ class AnalyticsService
             OpportunityStatus::WON->value,
             OpportunityStatus::LOST->value,
         ])
-            ->when(! $isAll, function ($q) use ($year) {
-                $q->where(function ($sub) use ($year) {
-                    $sub->whereYear('closing_date', $year)
-                        ->orWhere(fn ($q2) => $q2->whereNull('closing_date')->whereYear('expected_close_date', $year));
-                });
-            })
+            ->tap(fn ($q) => $this->closedIn($q, $period))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id))
             ->count();
         $wonCount = (clone $wonOpportunities)->count();
@@ -72,6 +64,7 @@ class AnalyticsService
 
         return [
             'year' => $year,
+            'period' => $isAll ? null : ['from_year' => $period[0], 'to_year' => $period[1]],
             'total_revenue' => $totalRevenue,
             'total_pipeline' => $totalPipeline,
             'won_revenue' => $wonRevenue,
@@ -87,12 +80,15 @@ class AnalyticsService
 
     public function revenue(array $filters = [], ?User $authUser = null): array
     {
-        $year = $filters['year'] ?? 'ALL';
-        $isAll = strtoupper((string) $year) === 'ALL';
-        $from = $filters['from'] ?? ($isAll ? null : "{$year}-01-01");
-        $to = $filters['to'] ?? ($isAll ? null : "{$year}-12-31");
+        $period = $this->period($filters);
+        $from = $filters['from'] ?? ($period ? "{$period[0]}-01-01" : null);
+        $to = $filters['to'] ?? ($period ? "{$period[1]}-12-31" : null);
+        $isAll = ! ($from && $to);
+        if ($period === null && ! $isAll) {
+            $period = [(int) substr($from, 0, 4), (int) substr($to, 0, 4)];
+        }
 
-        $isSales = $authUser && ($authUser->role?->name === 'SALES' || $authUser->role_id === 2);
+        $isSales = $authUser && ($authUser->role?->name === 'SALES');
 
         $base = SalesTransaction::query()
             ->where('status', TransactionStatus::PAID->value)
@@ -148,10 +144,11 @@ class AnalyticsService
         ];
     }
 
-    public function pipeline(?User $authUser = null, ?string $year = null): array
+    public function pipeline(?User $authUser = null, array|string|null $filters = null): array
     {
-        $isSales = $authUser && ($authUser->role?->name === 'SALES' || $authUser->role_id === 2);
-        $isAll = ! $year || strtoupper((string) $year) === 'ALL';
+        $isSales = $authUser && ($authUser->role?->name === 'SALES');
+        $period = $this->period($filters);
+        $isAll = $period === null;
 
         $open = Opportunity::where('status', OpportunityStatus::OPEN->value)
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
@@ -165,14 +162,8 @@ class AnalyticsService
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
 
         if (! $isAll) {
-            $yearFilter = function ($q) use ($year) {
-                $q->where(function ($sub) use ($year) {
-                    $sub->whereYear('closing_date', $year)
-                        ->orWhere(fn ($q2) => $q2->whereNull('closing_date')->whereYear('expected_close_date', $year))
-                        ->orWhere(fn ($q3) => $q3->whereNull('closing_date')->whereNull('expected_close_date')->whereYear('created_at', $year));
-                });
-            };
-            $open->where($yearFilter);
+            $yearFilter = fn ($q) => $this->closedIn($q, $period, true);
+            $this->openIn($open, $period);
             $won->where($yearFilter);
             $lost->where($yearFilter);
             $cancelled->where($yearFilter);
@@ -197,12 +188,15 @@ class AnalyticsService
 
     public function performance(array $filters = [], ?User $authUser = null): array
     {
-        $year = $filters['year'] ?? 'ALL';
-        $isAll = strtoupper((string) $year) === 'ALL';
-        $from = $filters['from'] ?? ($isAll ? null : "{$year}-01-01");
-        $to = $filters['to'] ?? ($isAll ? null : "{$year}-12-31");
+        $period = $this->period($filters);
+        $from = $filters['from'] ?? ($period ? "{$period[0]}-01-01" : null);
+        $to = $filters['to'] ?? ($period ? "{$period[1]}-12-31" : null);
+        $isAll = ! ($from && $to);
+        if ($period === null && ! $isAll) {
+            $period = [(int) substr($from, 0, 4), (int) substr($to, 0, 4)];
+        }
 
-        $isSales = $authUser && ($authUser->role?->name === 'SALES' || $authUser->role_id === 2);
+        $isSales = $authUser && ($authUser->role?->name === 'SALES');
 
         $transactions = SalesTransaction::query()
             ->where('status', TransactionStatus::PAID->value)
@@ -210,12 +204,7 @@ class AnalyticsService
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
 
         $oppsByUser = Opportunity::query()
-            ->when(! $isAll, function ($q) use ($year) {
-                $q->where(function ($sub) use ($year) {
-                    $sub->whereYear('closing_date', $year)
-                        ->orWhere(fn ($q2) => $q2->whereNull('closing_date')->whereYear('expected_close_date', $year));
-                });
-            })
+            ->tap(fn ($q) => $this->closedIn($q, $period))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id))
             ->select(
                 'user_id',
@@ -270,12 +259,7 @@ class AnalyticsService
             OpportunityStatus::WON->value,
             OpportunityStatus::LOST->value,
         ])
-            ->when(! $isAll, function ($q) use ($year) {
-                $q->where(function ($sub) use ($year) {
-                    $sub->whereYear('closing_date', $year)
-                        ->orWhere(fn ($q2) => $q2->whereNull('closing_date')->whereYear('expected_close_date', $year));
-                });
-            })
+            ->tap(fn ($q) => $this->closedIn($q, $period))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id))
             ->get(['created_at', 'updated_at']);
 
@@ -293,6 +277,83 @@ class AnalyticsService
             'average_deal_size' => $this->averageDealSize($isAll ? null : $from, $isAll ? null : $to, $isSales ? $authUser->id : null),
             'average_sales_cycle_days' => $closedCount > 0 ? round($totalDays / $closedCount, 1) : 0,
         ];
+    }
+
+    /**
+     * Periode filter dalam tahun: `year` (satu tahun, atau ALL) atau rentang
+     * `year_from` s.d. `year_to`. Null berarti semua periode.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    private function period(array|string|null $filters): ?array
+    {
+        if (! is_array($filters)) {
+            $filters = ['year' => $filters];
+        }
+
+        $fromYear = $filters['year_from'] ?? null;
+        $toYear = $filters['year_to'] ?? null;
+        $fromYear = $fromYear !== null && strtoupper((string) $fromYear) !== 'ALL' && $fromYear !== '' ? (int) $fromYear : null;
+        $toYear = $toYear !== null && strtoupper((string) $toYear) !== 'ALL' && $toYear !== '' ? (int) $toYear : null;
+
+        if ($fromYear || $toYear) {
+            $start = $fromYear ?: $toYear;
+            $end = $toYear ?: $fromYear;
+
+            return $start <= $end ? [$start, $end] : [$end, $start];
+        }
+
+        $year = $filters['year'] ?? null;
+        if (! $year || strtoupper((string) $year) === 'ALL') {
+            return null;
+        }
+
+        return [(int) $year, (int) $year];
+    }
+
+    /**
+     * Batasi opportunity ke periode berdasarkan tanggal closing (atau perkiraan
+     * closing bila belum ada; opsional tanggal dibuat bila keduanya kosong).
+     */
+    /**
+     * Deal open dihitung pada periode bila masih aktif di dalamnya: dibuat sebelum akhir
+     * periode dan target closing-nya belum lewat sebelum awal periode. Jadi deal yang dibuat
+     * akhir 2025 dengan target closing 2026 tetap tampil saat filter 2025 atau 2026.
+     */
+    private function openIn($query, ?array $period)
+    {
+        if ($period === null) {
+            return $query;
+        }
+
+        $start = "{$period[0]}-01-01";
+        $end = "{$period[1]}-12-31 23:59:59";
+
+        return $query->where('created_at', '<=', $end)
+            ->where(function ($sub) use ($start) {
+                $sub->where('closing_date', '>=', $start)
+                    ->orWhere(fn ($q) => $q->whereNull('closing_date')->where('expected_close_date', '>=', $start))
+                    ->orWhere(fn ($q) => $q->whereNull('closing_date')->whereNull('expected_close_date'));
+            });
+    }
+
+    private function closedIn($query, ?array $period, bool $withCreated = false)
+    {
+        if ($period === null) {
+            return $query;
+        }
+
+        $start = "{$period[0]}-01-01";
+        $end = "{$period[1]}-12-31 23:59:59";
+
+        return $query->where(function ($sub) use ($start, $end, $withCreated) {
+            $sub->whereBetween('closing_date', [$start, $end])
+                ->orWhere(fn ($q) => $q->whereNull('closing_date')->whereBetween('expected_close_date', [$start, $end]));
+
+            if ($withCreated) {
+                $sub->orWhere(fn ($q) => $q->whereNull('closing_date')->whereNull('expected_close_date')->whereBetween('created_at', [$start, $end]));
+            }
+        });
     }
 
     private function revenueByPrincipal(?string $from = null, ?string $to = null, ?int $salesUserId = null)

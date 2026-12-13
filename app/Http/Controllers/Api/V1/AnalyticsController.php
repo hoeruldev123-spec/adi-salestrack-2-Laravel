@@ -14,7 +14,7 @@ class AnalyticsController extends Controller
     public function dashboard(Request $request)
     {
         return ApiResponse::success(
-            $this->analyticsService->dashboard($request->query('year'), $request->user()),
+            $this->analyticsService->dashboard($request->only(['year', 'year_from', 'year_to']), $request->user()),
             'Dashboard analytics retrieved successfully'
         );
     }
@@ -22,7 +22,7 @@ class AnalyticsController extends Controller
     public function revenue(Request $request)
     {
         return ApiResponse::success(
-            $this->analyticsService->revenue($request->only(['year', 'from', 'to']), $request->user()),
+            $this->analyticsService->revenue($request->only(['year', 'year_from', 'year_to', 'from', 'to']), $request->user()),
             'Revenue analytics retrieved successfully'
         );
     }
@@ -30,7 +30,7 @@ class AnalyticsController extends Controller
     public function pipeline(Request $request)
     {
         return ApiResponse::success(
-            $this->analyticsService->pipeline($request->user(), $request->query('year')),
+            $this->analyticsService->pipeline($request->user(), $request->only(['year', 'year_from', 'year_to'])),
             'Pipeline analytics retrieved successfully'
         );
     }
@@ -38,7 +38,7 @@ class AnalyticsController extends Controller
     public function performance(Request $request)
     {
         return ApiResponse::success(
-            $this->analyticsService->performance($request->only(['year', 'from', 'to']), $request->user()),
+            $this->analyticsService->performance($request->only(['year', 'year_from', 'year_to', 'from', 'to']), $request->user()),
             'Performance analytics retrieved successfully'
         );
     }

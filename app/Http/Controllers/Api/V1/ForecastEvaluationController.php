@@ -34,7 +34,7 @@ class ForecastEvaluationController extends Controller
         $request->validate([
             'periods' => ['sometimes', 'integer', 'between:1,24'],
             'seed' => ['sometimes', 'integer'],
-            'method' => ['sometimes', 'in:historical,pipeline'],
+            'method' => ['sometimes', 'in:historical,pipeline,annual'],
         ]);
 
         // Default: forecast berbasis opportunity diuji dengan backtest pipeline,
@@ -48,9 +48,11 @@ class ForecastEvaluationController extends Controller
         $seed = $request->has('seed') ? (int) $request->query('seed') : null;
 
         try {
-            $result = $method === 'pipeline'
-                ? $this->evaluationService->pipelineBacktest($forecastRun, $periods, $seed)
-                : $this->evaluationService->historicalBacktest($forecastRun, $periods, $seed);
+            $result = match ($method) {
+                'pipeline' => $this->evaluationService->pipelineBacktest($forecastRun, $periods, $seed),
+                'annual' => $this->evaluationService->annualBacktest($forecastRun, $seed),
+                default => $this->evaluationService->historicalBacktest($forecastRun, $periods, $seed),
+            };
         } catch (\InvalidArgumentException $e) {
             return ApiResponse::error($e->getMessage(), null, 422);
         }

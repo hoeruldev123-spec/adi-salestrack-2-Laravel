@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'forecast_scope', 'simulation_count', 'confidence_level', 'target_revenue',
     'predicted_revenue', 'best_case', 'worst_case', 'most_likely', 'actual_revenue',
     'mape', 'warnings', 'recommendation_thresholds', 'status', 'started_at',
-    'completed_at', 'created_by',
+    'completed_at', 'created_by', 'use_trend',
 ])]
 class ForecastRun extends Model
 {
@@ -34,6 +34,7 @@ class ForecastRun extends Model
             'forecast_start_date' => 'date',
             'forecast_end_date' => 'date',
             'simulation_count' => 'integer',
+            'use_trend' => 'boolean',
             'confidence_level' => 'integer',
             'target_revenue' => 'decimal:2',
             'predicted_revenue' => 'decimal:2',

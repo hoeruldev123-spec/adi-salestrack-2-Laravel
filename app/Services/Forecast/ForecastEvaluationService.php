@@ -407,6 +407,135 @@ class ForecastEvaluationService
     }
 
     /**
+     * Backtest TAHUNAN untuk Monte Carlo historis (Bab I RM-03).
+     *
+     * Untuk setiap tahun uji Y, simulasi hanya dilatih dengan data sampai akhir
+     * tahun Y-1 (prediksi 1 tahun ke depan) atau Y-2 (lompat 1 tahun, sama
+     * seperti memprediksi 2027 dari data s.d. 2025). Nilai prediksi (P50 /
+     * most likely) dibandingkan dengan pendapatan aktual tahun Y, lalu MAPE
+     * dihitung dari seluruh tahun uji. Dijalankan untuk metode biasa dan
+     * metode dengan komponen tren agar keduanya dapat dibandingkan.
+     *
+     * @return array<string, mixed>
+     */
+    public function annualBacktest(ForecastRun $run, ?int $seed = null): array
+    {
+        $seed ??= self::DEFAULT_BACKTEST_SEED;
+        $historical = app(HistoricalForecastService::class);
+        $monteCarlo = app(MonteCarloService::class);
+        $iterations = min($run->simulation_count ?: 10000, 10000);
+
+        $lastDate = SalesTransaction::query()
+            ->where('status', \App\Enums\TransactionStatus::PAID->value)
+            ->max('transaction_date');
+
+        if (! $lastDate) {
+            throw new \InvalidArgumentException('Belum ada transaksi untuk backtest tahunan.');
+        }
+
+        $series = $historical->monthlySeriesByPeriod(
+            $run->historicalStart()->copy()->startOfMonth(),
+            Carbon::parse($lastDate)->endOfMonth()
+        );
+
+        if (count($series) < 36) {
+            throw new \InvalidArgumentException(
+                'Backtest tahunan membutuhkan minimal 36 bulan data, tersedia '.count($series).' bulan.'
+            );
+        }
+
+        $keys = array_keys($series);
+        $values = array_values($series);
+        $firstYear = (int) substr($keys[0], 0, 4);
+        $lastYear = (int) substr(end($keys), 0, 4);
+
+        $variants = [
+            ['key' => 'plain_1y', 'use_trend' => false, 'gap' => 0, 'label' => 'Monte Carlo historis, prediksi 1 tahun ke depan'],
+            ['key' => 'trend_1y', 'use_trend' => true, 'gap' => 0, 'label' => 'Monte Carlo historis + tren, prediksi 1 tahun ke depan'],
+            ['key' => 'plain_2y', 'use_trend' => false, 'gap' => 1, 'label' => 'Monte Carlo historis, lompat 1 tahun'],
+            ['key' => 'trend_2y', 'use_trend' => true, 'gap' => 1, 'label' => 'Monte Carlo historis + tren, lompat 1 tahun'],
+        ];
+
+        $results = [];
+
+        foreach ($variants as $variant) {
+            $rows = [];
+            $forecasts = [];
+            $actuals = [];
+
+            for ($year = $firstYear + 2; $year <= $lastYear; $year++) {
+                $trainEndKey = sprintf('%04d-12', $year - 1 - $variant['gap']);
+                $trainingCount = count(array_filter($keys, fn ($key) => $key <= $trainEndKey));
+
+                if ($trainingCount < 24) {
+                    continue;
+                }
+
+                $yearIndexes = array_keys(array_filter($keys, fn ($key) => str_starts_with($key, $year.'-')));
+                if ($yearIndexes === []) {
+                    continue;
+                }
+
+                $training = array_slice($values, 0, $trainingCount);
+                $offset = $yearIndexes[0];
+                $months = count($yearIndexes);
+                $actual = array_sum(array_map(fn ($index) => $values[$index], $yearIndexes));
+                $rowSeed = $seed + $year * 10 + $variant['gap'];
+
+                $simulated = $variant['use_trend']
+                    ? $monteCarlo->simulateHistoricalTrend($training, $iterations, 10, $rowSeed, $offset, $months)
+                    : $monteCarlo->simulateHistorical($training, $iterations, 10, $rowSeed, $months);
+                $stats = $monteCarlo->calculateStatistics($simulated);
+
+                $forecasts[] = $stats['median'];
+                $actuals[] = $actual;
+
+                $rows[] = [
+                    'year' => $year,
+                    'months' => $months,
+                    'training_period' => ['start' => $keys[0], 'end' => $keys[$trainingCount - 1]],
+                    'actual' => round($actual, 2),
+                    'forecast' => $stats['median'],
+                    'mean' => $stats['mean'],
+                    'p10' => $stats['p10'],
+                    'p90' => $stats['p90'],
+                    'within_p10_p90' => $actual >= $stats['p10'] && $actual <= $stats['p90'],
+                    'absolute_error' => round(abs($actual - $stats['median']), 2),
+                    'error_percentage' => $actual > 0 ? round(abs($actual - $stats['median']) / $actual * 100, 2) : null,
+                ];
+            }
+
+            if ($rows === []) {
+                continue;
+            }
+
+            $metrics = $this->evaluate($forecasts, $actuals);
+
+            $results[] = array_merge($variant, [
+                'gap_years' => $variant['gap'],
+                'rows' => $rows,
+                'mape' => $metrics['mape'],
+                'accuracy' => $metrics['mape'] !== null ? round(100 - $metrics['mape'], 2) : null,
+                'mae' => $metrics['mae'],
+                'interpretation' => $metrics['mape'] !== null ? $this->mapeInterpretation($metrics['mape']) : null,
+                'interval_coverage' => round(count(array_filter($rows, fn ($row) => $row['within_p10_p90'])) / count($rows) * 100, 2),
+            ]);
+        }
+
+        return [
+            'method' => 'ANNUAL_BACKTEST',
+            'point_forecast' => 'P50 (most likely)',
+            'seed' => $seed,
+            'iterations' => $iterations,
+            'data_period' => ['start' => $keys[0], 'end' => end($keys)],
+            'variants' => $results,
+            'note' => (int) substr(end($keys), 5, 2) < 12
+                ? 'Tahun '.$lastYear.' hanya berisi data sampai '.end($keys).'; prediksi tahun itu dihitung untuk bulan yang sama.'
+                : null,
+        ];
+    }
+
+    /**
      * Backtest metode OPPORTUNITY (metode utama).
      *
      * Untuk setiap bulan uji M, pipeline direkonstruksi seperti pada tanggal

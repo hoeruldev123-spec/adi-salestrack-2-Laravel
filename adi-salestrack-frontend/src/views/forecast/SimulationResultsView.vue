@@ -86,7 +86,7 @@ async function loadRunDetails(runId: number) {
       forecastsApi.principals(runId).catch(() => []),
       forecastsApi.categories(runId).catch(() => []),
       forecastsApi.recommendations(runId, { per_page: 5 }).catch(() => ({ data: [] })),
-      forecastsApi.allRecommendations({ per_page: 1 }).catch(() => ({ summary: { TOTAL: 225 } })),
+      forecastsApi.allRecommendations({ per_page: 1 }).catch(() => ({ summary: { TOTAL: 0 } })),
     ])
 
     result.value = resData
@@ -94,9 +94,7 @@ async function loadRunDetails(runId: number) {
     principals.value = princData
     categories.value = catData
     recommendations.value = recsData.data || []
-    if (allRecs?.summary?.TOTAL) {
-      totalRecsCount.value = allRecs.summary.TOTAL
-    }
+    totalRecsCount.value = allRecs?.summary?.TOTAL ?? 0
   } catch (e) {
     ui.notify('error', (e as Error).message)
   } finally {
@@ -109,15 +107,16 @@ watch(selectedRunId, (newId) => {
 })
 
 const currentRun = computed(() => runs.value.find((r) => r.id === selectedRunId.value))
+const isHistoricalRun = computed(() => currentRun.value?.forecast_type === 'HISTORICAL')
 
 const scenarios = computed(() => {
   const r = result.value
   if (!r) return null
   return {
-    worst_case: r.worst_case || r.p10 || 7475000000,
-    most_likely: r.most_likely || r.p50 || 8800000000,
-    best_case: r.best_case || r.p90 || 9975000000,
-    expected_revenue: r.expected_revenue || r.mean || 8752617500,
+    worst_case: r.worst_case || r.p10 || 0,
+    most_likely: r.most_likely || r.p50 || 0,
+    best_case: r.best_case || r.p90 || 0,
+    expected_revenue: r.expected_revenue || r.mean || 0,
   }
 })
 
@@ -399,7 +398,11 @@ onMounted(loadRuns)
       <!-- Principal Breakdown -->
       <div class="card min-w-0 p-5">
         <h3 class="mb-1 text-sm font-bold text-slate-800">Prediksi Berdasarkan Principal</h3>
-        <p class="mb-4 text-xs text-slate-500">Kontribusi nilai proyeksi pendapatan tiap principal.</p>
+        <p class="mb-4 text-xs text-slate-500">
+          {{ isHistoricalRun
+            ? 'P50 dibagi menurut porsi pendapatan tiap principal pada data historis.'
+            : 'Kontribusi nilai proyeksi pendapatan tiap principal.' }}
+        </p>
         <div class="h-72">
           <BaseChart v-if="principals.length" :config="principalChart" :height="280" />
           <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">
@@ -411,9 +414,11 @@ onMounted(loadRuns)
       <!-- Category Breakdown -->
       <div class="card min-w-0 p-5">
         <h3 class="mb-1 text-sm font-bold text-slate-800">Prediksi Berdasarkan Kategori Produk & Jasa</h3>
-        <p class="mb-4 text-xs text-slate-500">Porsi nilai proyeksi: License, Hardware, Cloud, dan Service.</p>
+        <p class="mb-4 text-xs text-slate-500">
+          Porsi nilai proyeksi: License, Hardware, Cloud, dan Service{{ isHistoricalRun ? ' (berdasarkan porsi pendapatan historis).' : '.' }}
+        </p>
         <div class="h-72">
-          <BaseChart v-if="categories.length" :config="categoryChart" :height="280" />
+          <BaseChart v-if="categories.some((c) => c.expected_revenue > 0)" :config="categoryChart" :height="280" />
           <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">
             Belum ada data kategori
           </div>
@@ -447,6 +452,13 @@ onMounted(loadRuns)
             </tr>
           </thead>
           <tbody>
+            <tr v-if="!loading && recommendations.length === 0">
+              <td colspan="7" class="py-10 text-center text-sm text-slate-500">
+                {{ isHistoricalRun
+                  ? 'Forecast historis tidak menghasilkan rekomendasi karena tidak memakai data opportunity. Rekomendasi muncul dari forecast tipe Opportunity atau Combined yang periodenya mencakup target closing deal open.'
+                  : 'Tidak ada opportunity open pada periode forecast ini, sehingga belum ada rekomendasi.' }}
+              </td>
+            </tr>
             <tr v-for="rec in recommendations" :key="rec.id">
               <td>
                 <span

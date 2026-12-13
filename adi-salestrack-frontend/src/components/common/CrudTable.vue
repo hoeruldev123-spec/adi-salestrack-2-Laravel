@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, isVNode } from 'vue'
+import { computed, isVNode, useSlots } from 'vue'
 import Skeleton from './Skeleton.vue'
 import EmptyState from './EmptyState.vue'
 import { Pencil, Trash2, Eye, Inbox } from 'lucide-vue-next'
@@ -52,7 +52,8 @@ const emit = defineEmits<{
   'update:sort': [key: string]
 }>()
 
-const hasActions = computed(() => props.showView || props.showEdit || props.showDelete)
+const slots = useSlots()
+const hasActions = computed(() => props.showView || props.showEdit || props.showDelete || !!slots['row-actions'])
 
 function cellValue(row: Record<string, unknown>, col: ColumnDef): unknown {
   if (col.render) return col.render(row)
@@ -95,7 +96,7 @@ function isVNodeLike(v: unknown): v is VNode {
             >
               {{ col.label }}
             </th>
-            <th v-if="hasActions" class="w-24 text-right">Aksi</th>
+            <th v-if="hasActions" class="w-28 text-right">Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -115,6 +116,7 @@ function isVNodeLike(v: unknown): v is VNode {
             </td>
             <td v-if="hasActions" class="text-right">
               <div class="inline-flex items-center gap-1">
+                <slot name="row-actions" :row="row as Record<string, unknown>" />
                 <button
                   v-if="showView"
                   class="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-primary-600"

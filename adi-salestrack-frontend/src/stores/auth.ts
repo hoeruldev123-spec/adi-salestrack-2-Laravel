@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { authApi, type LoginOptions, type LoginResponse } from '@/api/auth'
 import { roleNameOf, type Role, type RoleObject } from '@/constants'
+import { resetPeriodFilter } from '@/composables/usePeriodFilter'
 
 const TOKEN_KEY = 'adtoken'
 
@@ -78,6 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     localStorage.removeItem(TOKEN_KEY)
     sessionStorage.removeItem(TOKEN_KEY)
+    resetPeriodFilter()
   }
 
   function hasRole(roles?: string[]) {

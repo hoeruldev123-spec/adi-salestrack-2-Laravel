@@ -3,7 +3,7 @@ import NumberInput from '@/components/common/NumberInput.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import DatePicker from '@/components/common/DatePicker.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { forecastsApi, type ForecastConfiguration } from '@/api/forecasts'
 import { useForecastStore } from '@/stores/forecast'
 import { useUiStore } from '@/stores/ui'
@@ -12,6 +12,9 @@ import { FORECAST_TYPES } from '@/constants'
 import { Loader2, CheckCircle2, Circle, XCircle } from 'lucide-vue-next'
 
 const router = useRouter()
+const route = useRoute()
+/** Nama forecast sumber saat membuka form lewat "Duplikat & Ubah" (?from=<id>). */
+const sourceName = ref('')
 const forecastStore = useForecastStore()
 const ui = useUiStore()
 
@@ -103,6 +106,7 @@ async function pollRun(runId: number, startedAt: number) {
 const form = reactive({
   forecast_name: '',
   forecast_type: 'OPPORTUNITY',
+  use_trend: false,
   historical_start_date: '',
   historical_end_date: '',
   forecast_start_date: '',
@@ -123,6 +127,33 @@ function dayBefore(isoDate: string): string {
   return date.toISOString().slice(0, 10)
 }
 
+/**
+ * Duplikat & Ubah: isi form dengan parameter forecast lama agar pengguna cukup
+ * mengoreksi variabel yang salah. Hasilnya disimpan sebagai forecast baru, forecast
+ * lama tidak berubah.
+ */
+async function prefillFromSource() {
+  const fromId = Number(route.query.from)
+  if (!fromId) return
+  try {
+    const source = await forecastsApi.get(fromId)
+    sourceName.value = source.forecast_name || source.name
+    form.forecast_name = `${sourceName.value} (revisi)`
+    form.forecast_type = source.forecast_type
+    form.use_trend = Boolean(source.use_trend)
+    form.historical_start_date = source.historical_start_date ?? form.historical_start_date
+    form.historical_end_date = source.historical_end_date ?? form.historical_end_date
+    form.forecast_start_date = source.forecast_start_date ?? source.period_start ?? form.forecast_start_date
+    form.forecast_end_date = source.forecast_end_date ?? source.period_end ?? form.forecast_end_date
+    form.principal_id = source.principal_id ?? ''
+    form.revenue_category = source.revenue_category || 'ALL'
+    form.simulation_count = source.simulation_count || form.simulation_count
+    form.target_revenue = source.target_revenue ?? null
+  } catch {
+    ui.notify('error', 'Forecast sumber tidak ditemukan, form diisi dengan nilai default.')
+  }
+}
+
 async function loadConfiguration() {
   loadingConfig.value = true
   try {
@@ -135,6 +166,7 @@ async function loadConfiguration() {
     form.forecast_start_date = forecastStart
     form.forecast_end_date = config.forecast_period.suggested_end
     form.simulation_count = config.simulation.default
+    await prefillFromSource()
   } catch (e) {
     ui.notify('error', getApiErrorMessage(e))
   } finally {
@@ -160,6 +192,7 @@ async function save() {
       forecast_name: form.forecast_name,
       name: form.forecast_name,
       forecast_type: form.forecast_type,
+      use_trend: form.forecast_type === 'HISTORICAL' && form.use_trend,
       historical_start_date: form.historical_start_date || null,
       historical_end_date: form.historical_end_date || null,
       forecast_start_date: form.forecast_start_date || null,
@@ -204,7 +237,11 @@ onUnmounted(() => {
 <template>
   <div class="mx-auto max-w-3xl space-y-4">
     <div class="card p-6">
-      <h2 class="mb-1 text-base font-semibold text-slate-900">Buat Forecast</h2>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">{{ sourceName ? 'Duplikat & Ubah Forecast' : 'Buat Forecast' }}</h2>
+      <p v-if="sourceName" class="mb-3 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700">
+        Parameter diambil dari "{{ sourceName }}". Ubah variabel yang perlu dikoreksi lalu jalankan:
+        hasilnya disimpan sebagai forecast baru dan forecast lama tetap utuh.
+      </p>
       <p class="mb-5 text-sm text-slate-500">
         Simulasi Monte Carlo menghitung prediksi revenue berdasarkan probabilitas historis per stage.
       </p>
@@ -230,6 +267,20 @@ onUnmounted(() => {
             <p v-if="fieldErrors.revenue_category" class="mt-1 text-xs text-red-600">{{ fieldErrors.revenue_category }}</p>
           </div>
         </div>
+
+        <label
+          v-if="form.forecast_type === 'HISTORICAL'"
+          class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+        >
+          <input v-model="form.use_trend" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300" />
+          <span>
+            <span class="block text-sm font-medium text-slate-700">Gunakan komponen tren</span>
+            <span class="block text-xs text-slate-500">
+              Monte Carlo diterapkan pada rasio pendapatan terhadap garis tren linear, sehingga pertumbuhan dari tahun ke tahun ikut diperhitungkan.
+              Tanpa centang, simulasi memakai distribusi pendapatan bulanan apa adanya (Monte Carlo klasik).
+            </span>
+          </span>
+        </label>
 
         <div>
           <label class="label">Principal</label>

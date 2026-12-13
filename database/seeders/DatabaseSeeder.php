@@ -33,10 +33,8 @@ use App\Models\Role;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
 use App\Models\User;
-use App\Services\Forecast\CombinedForecastService;
 use App\Services\Forecast\HistoricalForecastService;
 use App\Services\Forecast\MonteCarloService;
-use App\Services\Forecast\OpportunityForecastService;
 use App\Services\Forecast\RecommendationService;
 use App\Support\GenderGuesser;
 use Carbon\Carbon;
@@ -46,6 +44,9 @@ use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    /** Titik data penelitian: transaksi terakhir September 2025, data diambil per 30 September 2025. */
+    private const RESEARCH_CUTOFF = '2025-09-30';
+
     public function run(): void
     {
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
@@ -80,11 +81,8 @@ class DatabaseSeeder extends Seeder
         $this->command?->info('Seeding Master Principals, Categories, Products & Pricelists from spreadsheet reference...');
         [$principals, $products] = $this->seedPrincipalsAndProducts();
 
-        $this->command?->info('Importing 154 Historical Deals & Opportunities (2020 - 2025) from sales_pipeline.xlsx...');
+        $this->command?->info('Importing ' . count(json_decode(file_get_contents(database_path('data/sales_pipeline.json')), true) ?: []) . ' Deals (2020 - 2025, termasuk pipeline open per 30 September 2025) from sales_pipeline.xlsx...');
         $this->seedManualSalesPipeline($users, $principals, $products);
-
-        $this->command?->info('Seeding Active Pipeline Opportunities for each of 10 Sales Reps (2025 - 2026)...');
-        $this->seedActivePipelineForSales($users, $principals, $products);
 
         $this->command?->info('Running Monte Carlo Forecast Simulations & Generating Prescriptive Recommendations...');
         $this->seedForecastRuns($users['manager']);
@@ -306,42 +304,45 @@ class DatabaseSeeder extends Seeder
             $licPrice = (float) $pInfo['license_price'];
             $svcPrice = (float) $pInfo['service_price'];
 
-            $estimatedLic = 0.0;
-            $estimatedSvc = 0.0;
+            // Same formula as the Sales_Pipeline spreadsheet:
+            // value = (qty license x unit price x duration) + (qty service x service price),
+            // where the unit price is the server/cloud spec price when a spec is set.
+            $qtyLicense = (int) ($record['qty_license'] ?? ($scope === 'Service' ? 0 : 1));
+            $qtyService = (int) ($record['qty_service'] ?? (str_contains($scope, 'Service') ? 1 : 0));
+            $duration = max(1, (int) ($record['duration'] ?? 1));
+            $mainUnitPrice = ! empty($record['spec']) && isset($record['spec_unit_price'])
+                ? (float) $record['spec_unit_price']
+                : $licPrice;
+            $mainQuantity = $qtyLicense * $duration;
+
+            $estimatedLic = $mainQuantity * $mainUnitPrice;
+            $estimatedSvc = $qtyService * $svcPrice;
             $itemsToCreate = [];
 
-            if ($scope === 'License + Service' || $scope === 'Hardware + Service') {
-                $estimatedLic = $licPrice;
-                $estimatedSvc = $svcPrice;
-                if ($productPair) {
-                    $itemsToCreate[] = ['product' => $productPair['main'], 'price' => $licPrice];
-                    $itemsToCreate[] = ['product' => $productPair['service'], 'price' => $svcPrice];
-                }
-            } elseif ($scope === 'License' || $scope === 'Hardware') {
-                $estimatedLic = $licPrice;
-                if ($productPair) {
-                    $itemsToCreate[] = ['product' => $productPair['main'], 'price' => $licPrice];
-                }
-            } elseif ($scope === 'Service') {
-                $estimatedSvc = $svcPrice;
-                if ($productPair) {
-                    $itemsToCreate[] = ['product' => $productPair['service'], 'price' => $svcPrice];
-                }
-            } else {
-                $estimatedLic = $licPrice;
-                if ($productPair) {
-                    $itemsToCreate[] = ['product' => $productPair['main'], 'price' => $licPrice];
-                }
+            if ($productPair && $mainQuantity > 0) {
+                $itemsToCreate[] = ['product' => $productPair['main'], 'quantity' => $mainQuantity, 'price' => $mainUnitPrice];
+            }
+            if ($productPair && $qtyService > 0) {
+                $itemsToCreate[] = ['product' => $productPair['service'], 'quantity' => $qtyService, 'price' => $svcPrice];
             }
 
             $totalValue = $estimatedLic + $estimatedSvc;
 
             $closingDate = Carbon::parse($record['closing_date']);
-            $leadDate = $closingDate->copy()->subDays(random_int(30, 90));
 
             $progress = $record['progress'];
             $isWon = ($progress === 'Closed Won' || $progress === 'PO Released');
-            $isLost = ($progress === 'Closed Lost');
+            // Deal yang tidak berlanjut (Dropped/Lose) diperlakukan sebagai lost, sama
+            // seperti kolom Progress di spreadsheet (Status Category = Lost).
+            $isLost = in_array($progress, ['Closed Lost', 'Lose', 'Dropped / Discontinued'], true);
+            $isOpen = ! $isWon && ! $isLost;
+
+            // Deal open (dibuat Jul-Sep 2025, target closing Okt-Des 2025) memakai tanggal dibuat
+            // dari data; aktivitasnya berhenti di titik data penelitian (30 September 2025).
+            $leadDate = ! empty($record['created_date'])
+                ? Carbon::parse($record['created_date'])
+                : $closingDate->copy()->subDays(random_int(30, 90));
+            $activityEnd = $isOpen ? $closingDate->copy()->min(Carbon::parse(self::RESEARCH_CUTOFF)) : $closingDate;
 
             $stage = OpportunityStage::CLOSING->value;
             $status = OpportunityStatus::WON->value;
@@ -375,10 +376,7 @@ class DatabaseSeeder extends Seeder
                 }
             }
 
-            $oppCode = 'OPP-' . $closingDate->format('Y') . '-' . str_pad((string) ($idx + 1), 4, '0', STR_PAD_LEFT);
-
             $opp = Opportunity::create([
-                'opportunity_code' => $oppCode,
                 'company_id' => $company->id,
                 'user_id' => $user->id,
                 'principal_id' => $principal?->id,
@@ -389,24 +387,17 @@ class DatabaseSeeder extends Seeder
                 'remarks' => $record['remarks'] ?: ($isWon ? 'Deal closed and contract signed.' : null),
                 'value' => $totalValue,
                 'estimated_value' => $totalValue,
-                'currency' => 'IDR',
                 'license_type' => $record['license_type'],
                 'progress' => $progress,
-                'deal_scope' => $scope,
-                'estimated_license_value' => $estimatedLic,
-                'estimated_service_value' => $estimatedSvc,
-                'estimated_deal_value' => $totalValue,
                 'stage' => $stage,
-                'progress_percentage' => $prob,
                 'status' => $status,
                 'closing_date' => $closingDate->format('Y-m-d'),
                 'actual_closing_date' => ($isWon || $isLost) ? $closingDate->format('Y-m-d') : null,
                 'probability' => $prob,
                 'sa_pic' => $record['sa_pic'],
                 'deal_registration' => $record['deal_reg'],
-                'deal_registration_status' => $record['deal_reg'] === 'Registered' ? 'APPROVED' : ($record['deal_reg'] === 'On Progress' ? 'SUBMITTED' : 'NOT_REQUIRED'),
                 'created_at' => $leadDate,
-                'updated_at' => $closingDate,
+                'updated_at' => $activityEnd,
             ]);
 
             // Opportunity Items
@@ -414,18 +405,18 @@ class DatabaseSeeder extends Seeder
                 OpportunityItem::create([
                     'opportunity_id' => $opp->id,
                     'product_id' => $itemData['product']->id,
-                    'quantity' => 1,
+                    'quantity' => $itemData['quantity'],
                     'unit_price' => $itemData['price'],
                     'discount' => 0,
-                    'subtotal' => $itemData['price'],
+                    'subtotal' => $itemData['quantity'] * $itemData['price'],
                 ]);
             }
 
             // Stage logs & stage histories
-            $this->createOpportunityLogs($opp, $user, $leadDate, $closingDate, $isWon ? true : ($isLost ? false : null), $stage);
+            $this->createOpportunityLogs($opp, $user, $leadDate, $activityEnd, $isWon ? true : ($isLost ? false : null), $stage);
 
             // Activities
-            $this->createOpportunityActivities($opp, $user, $leadDate, $closingDate, $isWon ? true : ($isLost ? false : null), $record['sa_pic']);
+            $this->createOpportunityActivities($opp, $user, $leadDate, $activityEnd, $isWon ? true : ($isLost ? false : null), $record['sa_pic']);
 
             // Sales Transaction if WON
             if ($isWon) {
@@ -436,10 +427,8 @@ class DatabaseSeeder extends Seeder
                     'transaction_number' => $trxCode,
                     'opportunity_id' => $opp->id,
                     'company_id' => $company->id,
-                    'principal_id' => $principal?->id,
                     'user_id' => $user->id,
                     'total_amount' => $totalValue,
-                    'currency' => 'IDR',
                     'transaction_date' => $closingDate->format('Y-m-d'),
                     'status' => TransactionStatus::PAID->value,
                     'created_at' => $closingDate,
@@ -450,170 +439,11 @@ class DatabaseSeeder extends Seeder
                     SalesTransactionItem::create([
                         'sales_transaction_id' => $trx->id,
                         'product_id' => $itemData['product']->id,
-                        'quantity' => 1,
+                        'quantity' => $itemData['quantity'],
                         'unit_price' => $itemData['price'],
-                        'subtotal' => $itemData['price'],
+                        'subtotal' => $itemData['quantity'] * $itemData['price'],
                     ]);
                 }
-            }
-        }
-    }
-
-    private function seedActivePipelineForSales(array $users, array $principals, array $products): void
-    {
-        $pricelist = json_decode(file_get_contents(database_path('data/pricelist_license.json')), true) ?: [];
-
-        // Realistic active pipeline pipeline deals for Q1 2026 across all 10 sales reps
-        $pipelineTemplates = [
-            'Azelia Nurul Fitria' => [
-                ['client' => 'PT Bank Mandiri (Persero) Tbk', 'p' => 'Tableau', 'proj' => 'Executive BI Modernization 2026', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-02-15', 'scope' => 'License + Service'],
-                ['client' => 'PT Astra International Tbk', 'p' => 'Qlik', 'proj' => 'Enterprise Supply Chain Analytics', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-03-10', 'scope' => 'License + Service'],
-                ['client' => 'PT Telkom Indonesia Tbk', 'p' => 'Dataiku', 'proj' => 'AI Churn & Customer Retention Engine', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-01-28', 'scope' => 'License + Service'],
-                ['client' => 'PT Bank Central Asia Tbk', 'p' => 'Cloudera', 'proj' => 'Big Data Lakehouse Expansion', 'stage' => OpportunityStage::QUALIFICATION->value, 'prob' => 25, 'date' => '2026-02-20', 'scope' => 'License'],
-            ],
-            'Rizky Pratama' => [
-                ['client' => 'PT Bank Rakyat Indonesia (Persero) Tbk', 'p' => 'Snowflake', 'proj' => 'Cloud Financial Data Warehouse', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-01-25', 'scope' => 'License + Service'],
-                ['client' => 'PT GoTo Gojek Tokopedia Tbk', 'p' => 'ClickHouse', 'proj' => 'High-Concurrency Real-Time Analytics DB', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-02-18', 'scope' => 'License + Service'],
-                ['client' => 'PT Bank Tabungan Negara (Persero) Tbk', 'p' => 'ClickHouse', 'proj' => 'Core Loan Realtime Reporting Store', 'stage' => OpportunityStage::QUALIFICATION->value, 'prob' => 25, 'date' => '2026-03-15', 'scope' => 'License'],
-            ],
-            'Dewi Lestari' => [
-                ['client' => 'PT Bank Syariah Indonesia Tbk', 'p' => 'AWS', 'proj' => 'Cloud-Native Digital Banking Infrastructure', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-02-10', 'scope' => 'License + Service'],
-                ['client' => 'PT Traveloka Indonesia', 'p' => 'Hasura', 'proj' => 'Unified GraphQL API Layer Modernization', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-01-30', 'scope' => 'License + Service'],
-                ['client' => 'PT Bukalapak.com Tbk', 'p' => 'Hasura', 'proj' => 'High-Throughput GraphQL Services Gateway', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-03-05', 'scope' => 'Service'],
-            ],
-            'Ahmad Fauzan' => [
-                ['client' => 'PT Perusahaan Gas Negara Tbk', 'p' => 'Dell', 'proj' => 'Next-Gen Hyperconverged Datacenter Farm', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-02-25', 'scope' => 'Hardware + Service'],
-                ['client' => 'PT Bank Danamon Indonesia Tbk', 'p' => 'Redis', 'proj' => 'Sub-Millisecond Banking Cache Cluster', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-01-20', 'scope' => 'License + Service'],
-                ['client' => 'PT Indosat Ooredoo Hutchison Tbk', 'p' => 'Dell', 'proj' => 'Telco Edge Compute Infrastructure Hardware', 'stage' => OpportunityStage::QUALIFICATION->value, 'prob' => 25, 'date' => '2026-03-20', 'scope' => 'Hardware'],
-            ],
-            'Siti Rahmawati' => [
-                ['client' => 'PT Semen Indonesia (Persero) Tbk', 'p' => 'Talend', 'proj' => 'Enterprise Data Integration & Governance', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-01-22', 'scope' => 'License + Service'],
-                ['client' => 'PT Pegadaian (Persero)', 'p' => 'Denodo', 'proj' => 'Enterprise Data Virtualization & Unified Access', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-02-28', 'scope' => 'License + Service'],
-                ['client' => 'PT Kimia Farma Tbk', 'p' => 'Talend', 'proj' => 'Supply Chain ETL & Data Quality Pipeline', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-03-12', 'scope' => 'License + Service'],
-            ],
-            'Yusuf Hidayat' => [
-                ['client' => 'PT Kereta Api Indonesia (Persero)', 'p' => 'Confluent', 'proj' => 'Real-Time Passenger Ticketing Stream', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-02-14', 'scope' => 'License + Service'],
-                ['client' => 'PT Kalbe Farma Tbk', 'p' => 'Alibaba Cloud', 'proj' => 'Enterprise SAP Cloud Migration on Alibaba', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-01-18', 'scope' => 'License + Service'],
-                ['client' => 'PT Bank Mega Tbk', 'p' => 'Confluent', 'proj' => 'Fraud Detection Kafka Streaming Pipeline', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-03-08', 'scope' => 'License + Service'],
-            ],
-            'Lina Marlina' => [
-                ['client' => 'PT Pertamina (Persero)', 'p' => 'HPE', 'proj' => 'Mission-Critical ProLiant Server Farm', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-02-12', 'scope' => 'Hardware + Service'],
-                ['client' => 'PT Perusahaan Listrik Negara (Persero)', 'p' => 'HPE', 'proj' => 'Synergy Composable Datacenter Hardware', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-03-22', 'scope' => 'Hardware + Service'],
-                ['client' => 'PT Jasa Marga (Persero) Tbk', 'p' => 'HPE', 'proj' => 'Toll Gate Edge Computing Server Cluster', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-01-26', 'scope' => 'Hardware'],
-            ],
-            'Fajar Nugroho' => [
-                ['client' => 'PT United Tractors Tbk', 'p' => 'Huawei Cloud', 'proj' => 'Enterprise Cloud ERP & Compute Engine', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-02-05', 'scope' => 'License + Service'],
-                ['client' => 'PT Aneka Tambang Tbk', 'p' => 'Huawei Cloud', 'proj' => 'Disaster Recovery Cloud Replication', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-03-18', 'scope' => 'License + Service'],
-                ['client' => 'PT Vale Indonesia Tbk', 'p' => 'Huawei Cloud', 'proj' => 'Big Data Cloud Cluster for Smart Mining', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-01-15', 'scope' => 'License'],
-            ],
-            'Nina Oktaviani' => [
-                ['client' => 'PT Global Digital Niaga Tbk (Blibli)', 'p' => 'AWS', 'proj' => 'Cloud Data Lake & Modern Stack Analytics', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-01-25', 'scope' => 'License + Service'],
-                ['client' => 'PT Bank Jago Tbk', 'p' => 'AWS', 'proj' => 'Automated DevSecOps Pipeline on AWS', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-02-22', 'scope' => 'License + Service'],
-                ['client' => 'PT Tiki Jalur Nugraha Ekakurir (JNE)', 'p' => 'AWS', 'proj' => 'Express Logistics Cloud Tracking Cluster', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-03-14', 'scope' => 'License + Service'],
-            ],
-            'Agus Setiawan' => [
-                ['client' => 'PT AKR Corporindo Tbk', 'p' => 'Dell', 'proj' => 'PowerEdge Enterprise Server Hardware Farm', 'stage' => OpportunityStage::CLOSING->value, 'prob' => 90, 'date' => '2026-02-16', 'scope' => 'Hardware + Service'],
-                ['client' => 'PT XL Axiata Tbk', 'p' => 'HPE', 'proj' => 'Telco Core High-Availability Hardware', 'stage' => OpportunityStage::NEGOTIATION->value, 'prob' => 60, 'date' => '2026-01-19', 'scope' => 'Hardware + Service'],
-                ['client' => 'PT Mayora Indah Tbk', 'p' => 'Dell', 'proj' => 'Datacenter Modernization Server Refresh', 'stage' => OpportunityStage::PROPOSAL->value, 'prob' => 40, 'date' => '2026-03-25', 'scope' => 'Hardware'],
-            ],
-        ];
-
-        $counter = 200;
-
-        foreach ($pipelineTemplates as $repName => $deals) {
-            $user = $users['sales'][$repName] ?? null;
-            if (! $user) {
-                continue;
-            }
-
-            foreach ($deals as $deal) {
-                $counter++;
-                $company = Company::firstOrCreate(
-                    ['name' => $deal['client']],
-                    ['industry' => 'Enterprise & Conglomerate']
-                );
-
-                $pName = $deal['p'];
-                $principal = $principals[$pName] ?? null;
-                $pInfo = $pricelist[$pName] ?? ['license_price' => 250000000, 'service_price' => 75000000];
-                $productPair = $products[$pName] ?? null;
-
-                $scope = $deal['scope'];
-                $licPrice = (float) $pInfo['license_price'];
-                $svcPrice = (float) $pInfo['service_price'];
-
-                $estimatedLic = 0.0;
-                $estimatedSvc = 0.0;
-                $itemsToCreate = [];
-
-                if ($scope === 'License + Service' || $scope === 'Hardware + Service') {
-                    $estimatedLic = $licPrice;
-                    $estimatedSvc = $svcPrice;
-                    if ($productPair) {
-                        $itemsToCreate[] = ['product' => $productPair['main'], 'price' => $licPrice];
-                        $itemsToCreate[] = ['product' => $productPair['service'], 'price' => $svcPrice];
-                    }
-                } elseif ($scope === 'License' || $scope === 'Hardware') {
-                    $estimatedLic = $licPrice;
-                    if ($productPair) {
-                        $itemsToCreate[] = ['product' => $productPair['main'], 'price' => $licPrice];
-                    }
-                } elseif ($scope === 'Service') {
-                    $estimatedSvc = $svcPrice;
-                    if ($productPair) {
-                        $itemsToCreate[] = ['product' => $productPair['service'], 'price' => $svcPrice];
-                    }
-                }
-
-                $totalValue = $estimatedLic + $estimatedSvc;
-                $closingDate = Carbon::parse($deal['date']);
-                $createdDate = Carbon::parse('2025-10-01')->addDays(random_int(1, 40));
-
-                $opp = Opportunity::create([
-                    'opportunity_code' => 'OPP-2026-' . str_pad((string) $counter, 4, '0', STR_PAD_LEFT),
-                    'company_id' => $company->id,
-                    'user_id' => $user->id,
-                    'principal_id' => $principal?->id,
-                    'title' => $deal['proj'] . ' - ' . $deal['client'],
-                    'project_name' => $deal['proj'],
-                    'client_name' => $deal['client'],
-                    'description' => "Proyek pipeline aktif solusi {$pName} untuk mendukung inovasi dan akselerasi {$deal['client']}.",
-                    'remarks' => 'In continuous active commercial and technical engagement.',
-                    'value' => $totalValue,
-                    'estimated_value' => $totalValue,
-                    'currency' => 'IDR',
-                    'license_type' => 'New',
-                    'progress' => $deal['stage'],
-                    'deal_scope' => $scope,
-                    'estimated_license_value' => $estimatedLic,
-                    'estimated_service_value' => $estimatedSvc,
-                    'estimated_deal_value' => $totalValue,
-                    'stage' => $deal['stage'],
-                    'progress_percentage' => $deal['prob'],
-                    'status' => OpportunityStatus::OPEN->value,
-                    'closing_date' => $closingDate->format('Y-m-d'),
-                    'actual_closing_date' => null,
-                    'probability' => $deal['prob'],
-                    'sa_pic' => 'Solution Architect Enterprise Team',
-                    'deal_registration' => 'Registered',
-                    'deal_registration_status' => 'APPROVED',
-                    'created_at' => $createdDate,
-                    'updated_at' => now(),
-                ]);
-
-                foreach ($itemsToCreate as $itemData) {
-                    OpportunityItem::create([
-                        'opportunity_id' => $opp->id,
-                        'product_id' => $itemData['product']->id,
-                        'quantity' => 1,
-                        'unit_price' => $itemData['price'],
-                        'discount' => 0,
-                        'subtotal' => $itemData['price'],
-                    ]);
-                }
-
-                $this->createOpportunityLogs($opp, $user, $createdDate, now(), null, $deal['stage']);
-                $this->createOpportunityActivities($opp, $user, $createdDate, now(), null, 'Solution Architect Enterprise Team');
             }
         }
     }
@@ -753,178 +583,109 @@ class DatabaseSeeder extends Seeder
     private function seedForecastRuns(User $manager): void
     {
         $historicalService = app(HistoricalForecastService::class);
-        $opportunityService = app(OpportunityForecastService::class);
-        $combinedService = app(CombinedForecastService::class);
         $recommendationService = app(RecommendationService::class);
 
-        // Run 1: Historical Forecast Q1 2026
-        $run1 = ForecastRun::create([
-            'forecast_name' => 'Proyeksi Historis Monte Carlo Kuartal 1 2026',
-            'name' => 'Proyeksi Historis Monte Carlo Kuartal 1 2026',
-            'forecast_type' => ForecastType::HISTORICAL->value,
-            'forecast_scope' => 'OPPORTUNITY',
-            'revenue_category' => 'ALL',
-            'historical_start_date' => '2020-01-01',
-            'historical_end_date' => '2025-09-30',
-            'forecast_start_date' => '2026-01-01',
-            'forecast_end_date' => '2026-03-31',
-            'period_start' => '2026-01-01',
-            'period_end' => '2026-03-31',
-            'simulation_count' => 10000,
-            'confidence_level' => 90,
-            'target_revenue' => 3000000000, // Rp 3 Miliar
-            'status' => ForecastRunStatus::COMPLETED->value,
-            'started_at' => now()->subMinutes(20),
-            'completed_at' => now()->subMinutes(18),
-            'created_by' => $manager->id,
-            'user_id' => $manager->id,
-        ]);
+        // Data penelitian hanya mencakup transaksi 2020 s.d. 2025 (transaksi terakhir
+        // September 2025) dan tidak ada pipeline aktif, sehingga contoh forecast
+        // memakai metode Monte Carlo historis (distribusi pendapatan bulanan).
+        $runs = [
+            [
+                // Validasi (backtest) dengan jarak 1 tahun kosong, sama seperti kasus 2027:
+                // model hanya melihat data 2020-2022 lalu memprediksi 2024.
+                'name' => 'Validasi Backtest: Data 2020-2022, Prediksi 2024 (Historical Monte Carlo)',
+                'historical_start_date' => '2020-01-01',
+                'historical_end_date' => '2022-12-31',
+                'forecast_start_date' => '2024-01-01',
+                'forecast_end_date' => '2024-12-31',
+                'target_revenue' => 12000000000,
+                'seed' => 404,
+                'use_trend' => false,
+            ],
+            [
+                // Backtest yang sama dengan komponen tren linear (pembanding).
+                'name' => 'Validasi Backtest + Tren: Data 2020-2022, Prediksi 2024 (Historical Monte Carlo)',
+                'historical_start_date' => '2020-01-01',
+                'historical_end_date' => '2022-12-31',
+                'forecast_start_date' => '2024-01-01',
+                'forecast_end_date' => '2024-12-31',
+                'target_revenue' => 12000000000,
+                'seed' => 404,
+                'use_trend' => true,
+            ],
+            [
+                // Proyeksi 2027 dari seluruh data penelitian (2026 tidak ada data).
+                'name' => 'Proyeksi Tahunan 2027 (Historical Monte Carlo, Data 2020-2025)',
+                'historical_start_date' => '2020-01-01',
+                'historical_end_date' => '2025-09-30',
+                'forecast_start_date' => '2027-01-01',
+                'forecast_end_date' => '2027-12-31',
+                'target_revenue' => 12000000000,
+                'seed' => 2027,
+                'use_trend' => false,
+            ],
+            [
+                // Proyeksi 2027 dengan komponen tren (pendapatan naik tiap tahun 2020-2024).
+                'name' => 'Proyeksi Tahunan 2027 + Tren (Historical Monte Carlo, Data 2020-2025)',
+                'historical_start_date' => '2020-01-01',
+                'historical_end_date' => '2025-09-30',
+                'forecast_start_date' => '2027-01-01',
+                'forecast_end_date' => '2027-12-31',
+                'target_revenue' => 12000000000,
+                'seed' => 2027,
+                'use_trend' => true,
+            ],
+        ];
 
-        $stats1 = $historicalService->statistics($run1, 42);
-        ForecastResult::create(array_merge($stats1, ['forecast_run_id' => $run1->id]));
+        foreach ($runs as $index => $config) {
+            $run = ForecastRun::create([
+                'forecast_name' => $config['name'],
+                'name' => $config['name'],
+                'forecast_type' => ForecastType::HISTORICAL->value,
+                'use_trend' => $config['use_trend'],
+                'forecast_scope' => 'OPPORTUNITY',
+                'revenue_category' => 'ALL',
+                'historical_start_date' => $config['historical_start_date'],
+                'historical_end_date' => $config['historical_end_date'],
+                'forecast_start_date' => $config['forecast_start_date'],
+                'forecast_end_date' => $config['forecast_end_date'],
+                'period_start' => $config['forecast_start_date'],
+                'period_end' => $config['forecast_end_date'],
+                'simulation_count' => 10000,
+                'confidence_level' => 90,
+                'target_revenue' => $config['target_revenue'],
+                'status' => ForecastRunStatus::COMPLETED->value,
+                'started_at' => now()->subMinutes(20 - $index * 4),
+                'completed_at' => now()->subMinutes(19 - $index * 4),
+                'created_by' => $manager->id,
+                'user_id' => $manager->id,
+            ]);
 
-        // Run 2: Opportunity Forecast Q1 2026 (Pipeline Simulation)
-        $run2 = ForecastRun::create([
-            'forecast_name' => 'Proyeksi Pipeline Kuartal 1 2026 (Opportunity Simulation)',
-            'name' => 'Proyeksi Pipeline Kuartal 1 2026 (Opportunity Simulation)',
-            'forecast_type' => ForecastType::OPPORTUNITY->value,
-            'forecast_scope' => 'OPPORTUNITY',
-            'revenue_category' => 'ALL',
-            'historical_start_date' => '2020-01-01',
-            'historical_end_date' => '2025-09-30',
-            'forecast_start_date' => '2026-01-01',
-            'forecast_end_date' => '2026-03-31',
-            'period_start' => '2026-01-01',
-            'period_end' => '2026-03-31',
-            'simulation_count' => 10000,
-            'confidence_level' => 90,
-            'target_revenue' => 3500000000, // Rp 3.5 Miliar
-            'status' => ForecastRunStatus::COMPLETED->value,
-            'started_at' => now()->subMinutes(15),
-            'completed_at' => now()->subMinutes(14),
-            'created_by' => $manager->id,
-            'user_id' => $manager->id,
-        ]);
+            // Simulasi dengan seed tetap (hasil dapat direproduksi), lalu 10.000 total
+            // iterasinya disimpan agar grafik distribusi pada halaman hasil simulasi terisi.
+            $totals = $historicalService->simulate($run, $config['seed']);
+            $stats = app(MonteCarloService::class)->calculateStatistics($totals, (float) $config['target_revenue']);
+            $result = ForecastResult::create(array_merge($stats, ['forecast_run_id' => $run->id]));
 
-        $stats2 = $opportunityService->statistics($run2, 101);
-        ForecastResult::create(array_merge($stats2, ['forecast_run_id' => $run2->id]));
-
-        // Run 3: Combined Forecast Q1 2026
-        $run3 = ForecastRun::create([
-            'forecast_name' => 'Proyeksi Terpadu Q1 2026 (Combined Historical & Pipeline)',
-            'name' => 'Proyeksi Terpadu Q1 2026 (Combined Historical & Pipeline)',
-            'forecast_type' => ForecastType::COMBINED->value,
-            'forecast_scope' => 'OPPORTUNITY',
-            'revenue_category' => 'ALL',
-            'historical_start_date' => '2020-01-01',
-            'historical_end_date' => '2025-09-30',
-            'forecast_start_date' => '2026-01-01',
-            'forecast_end_date' => '2026-03-31',
-            'period_start' => '2026-01-01',
-            'period_end' => '2026-03-31',
-            'simulation_count' => 10000,
-            'confidence_level' => 90,
-            'target_revenue' => 4000000000, // Rp 4 Miliar
-            'status' => ForecastRunStatus::COMPLETED->value,
-            'started_at' => now()->subMinutes(10),
-            'completed_at' => now()->subMinutes(8),
-            'created_by' => $manager->id,
-            'user_id' => $manager->id,
-        ]);
-
-        $combinedResults = $combinedService->statistics($run3, 202);
-        ForecastResult::create(array_merge($combinedResults, ['forecast_run_id' => $run3->id]));
-
-        // Run 4: Scenario Analysis Run Q1 2026
-        $run4 = ForecastRun::create([
-            'forecast_name' => 'Analisis Skenario What-If Pipeline Q1 2026',
-            'name' => 'Analisis Skenario What-If Pipeline Q1 2026',
-            'forecast_type' => ForecastType::SCENARIO->value,
-            'forecast_scope' => 'OPPORTUNITY',
-            'revenue_category' => 'ALL',
-            'historical_start_date' => '2020-01-01',
-            'historical_end_date' => '2025-09-30',
-            'forecast_start_date' => '2026-01-01',
-            'forecast_end_date' => '2026-03-31',
-            'period_start' => '2026-01-01',
-            'period_end' => '2026-03-31',
-            'simulation_count' => 10000,
-            'confidence_level' => 90,
-            'target_revenue' => 3500000000,
-            'status' => ForecastRunStatus::COMPLETED->value,
-            'started_at' => now()->subMinutes(5),
-            'completed_at' => now()->subMinutes(3),
-            'created_by' => $manager->id,
-            'user_id' => $manager->id,
-        ]);
-
-        $run4->scenarios()->create([
-            'name' => 'Baseline Pipeline',
-            'description' => 'Estimasi baseline tanpa penyesuaian probabilitas.',
-            'win_rate_adjustment' => 0,
-            'revenue_adjustment' => 0,
-            'opportunity_adjustment' => 0,
-            'target_revenue' => 3500000000,
-        ]);
-
-        $run4->scenarios()->create([
-            'name' => 'Skenario Optimis (+15% Win Rate & Penutupan Cepat)',
-            'description' => 'Peningkatan konversi negosiasi dan akselerasi closing kuartal 1.',
-            'win_rate_adjustment' => 15,
-            'revenue_adjustment' => 200000000,
-            'opportunity_adjustment' => 10,
-            'target_revenue' => 4500000000,
-        ]);
-
-        $run4->scenarios()->create([
-            'name' => 'Skenario Konservatif (-10% Win Rate)',
-            'description' => 'Antisipasi penundaan belanja anggaran IT kuartal pertama.',
-            'win_rate_adjustment' => -10,
-            'revenue_adjustment' => 0,
-            'opportunity_adjustment' => 0,
-            'target_revenue' => 2800000000,
-        ]);
-
-        $stats4 = $opportunityService->statistics($run4, 303);
-        ForecastResult::create(array_merge($stats4, ['forecast_run_id' => $run4->id]));
-
-        // Run 5: Full Year 2026 Historical Forecast
-        $run5 = ForecastRun::create([
-            'forecast_name' => 'Proyeksi Tahunan 2026 (Historical Monte Carlo)',
-            'name' => 'Proyeksi Tahunan 2026 (Historical Monte Carlo)',
-            'forecast_type' => ForecastType::HISTORICAL->value,
-            'forecast_scope' => 'OPPORTUNITY',
-            'revenue_category' => 'ALL',
-            'historical_start_date' => '2020-01-01',
-            'historical_end_date' => '2025-09-30',
-            'forecast_start_date' => '2026-01-01',
-            'forecast_end_date' => '2026-12-31',
-            'period_start' => '2026-01-01',
-            'period_end' => '2026-12-31',
-            'simulation_count' => 10000,
-            'confidence_level' => 90,
-            'target_revenue' => 12000000000, // Rp 12 Miliar
-            'status' => ForecastRunStatus::COMPLETED->value,
-            'started_at' => now()->subMinutes(2),
-            'completed_at' => now()->subMinutes(1),
-            'created_by' => $manager->id,
-            'user_id' => $manager->id,
-        ]);
-
-        $stats5 = $historicalService->statistics($run5, 404);
-        ForecastResult::create(array_merge($stats5, ['forecast_run_id' => $run5->id]));
-
-        foreach (ForecastRun::with('result')->get() as $run) {
-            $run->update(['user_id' => $manager->id]);
-
-            if ($run->result) {
-                $run->update([
-                    'predicted_revenue' => $run->result->mean,
-                    'best_case' => $run->result->p90,
-                    'worst_case' => $run->result->p10,
-                    'most_likely' => $run->result->median,
-                ]);
+            foreach (array_chunk($totals, 1000, true) as $chunk) {
+                $rows = [];
+                foreach ($chunk as $i => $total) {
+                    $rows[] = [
+                        'forecast_run_id' => $run->id,
+                        'simulation_number' => $i + 1,
+                        'total_revenue' => $total,
+                        'target_achieved' => $total >= (float) $config['target_revenue'],
+                        'created_at' => now(),
+                    ];
+                }
+                DB::table('forecast_simulations')->insert($rows);
             }
+
+            $run->update([
+                'predicted_revenue' => $result->mean,
+                'best_case' => $result->p90,
+                'worst_case' => $result->p10,
+                'most_likely' => $result->median,
+            ]);
 
             $recommendationService->generateForRun($run);
         }

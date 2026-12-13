@@ -76,6 +76,27 @@ class ForecastRunController extends Controller
         ], 'Forecast run created and queued');
     }
 
+    /**
+     * Ubah nama forecast saja. Parameter dan hasil simulasi tidak dapat diubah agar
+     * hasil yang sudah dilaporkan tetap dapat ditelusuri; untuk mengganti parameter,
+     * duplikat forecast lalu jalankan ulang sebagai run baru.
+     */
+    public function rename(Request $request, ForecastRun $forecastRun)
+    {
+        $this->authorize('update', $forecastRun);
+
+        $data = $request->validate([
+            'forecast_name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $forecastRun->update([
+            'forecast_name' => $data['forecast_name'],
+            'name' => $data['forecast_name'],
+        ]);
+
+        return ApiResponse::success(new ForecastRunResource($forecastRun->fresh()), 'Forecast run renamed successfully');
+    }
+
     public function destroy(ForecastRun $forecastRun)
     {
         $this->runService->destroy($forecastRun);
@@ -123,6 +144,20 @@ class ForecastRunController extends Controller
         return ApiResponse::success(
             $this->resultService->byCategory($forecastRun),
             'Revenue by category retrieved successfully'
+        );
+    }
+
+    /**
+     * Estimasi pendapatan per produk dan jasa dari Monte Carlo historis.
+     */
+    public function productServices(ForecastRun $forecastRun)
+    {
+        $this->authorize('view', $forecastRun);
+
+        return ApiResponse::success(
+            app(\App\Services\Forecast\HistoricalForecastService::class)
+                ->categoryBreakdown($forecastRun, 1000 + $forecastRun->id),
+            'Revenue estimate by product and service retrieved successfully'
         );
     }
 

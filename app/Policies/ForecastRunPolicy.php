@@ -25,9 +25,10 @@ class ForecastRunPolicy
         return $this->isAdmin($user) || $this->isManager($user);
     }
 
+    /** Hanya nama forecast yang dapat diubah (lihat ForecastRunController::rename). */
     public function update(User $user, ForecastRun $run): bool
     {
-        return $this->isAdmin($user);
+        return $this->isAdmin($user) || $this->isManager($user);
     }
 
     public function delete(User $user, ForecastRun $run): bool

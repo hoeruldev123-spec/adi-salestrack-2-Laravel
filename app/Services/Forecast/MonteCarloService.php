@@ -101,6 +101,95 @@ class MonteCarloService
     }
 
     /**
+     * Monte Carlo historis dengan penyesuaian tren.
+     *
+     * Langkah klasik Monte Carlo tetap dipakai (frekuensi -> probabilitas ->
+     * probabilitas kumulatif -> interval bilangan acak), tetapi yang dibentuk
+     * distribusinya adalah RASIO pendapatan bulanan terhadap garis tren
+     * (regresi linier pendapatan terhadap urutan bulan). Pada saat simulasi,
+     * rasio yang terpilih dikalikan dengan nilai tren pada bulan yang diramal,
+     * sehingga pola pertumbuhan historis ikut terbawa ke periode prediksi.
+     *
+     * @param  array<int, float>  $monthlyRevenue  deret bulanan berurutan (bulan ke-0 = bulan pertama data)
+     * @param  int  $startOffset  jarak (dalam bulan) dari bulan pertama data ke bulan pertama yang diramal
+     * @return array<int, float>
+     */
+    public function simulateHistoricalTrend(
+        array $monthlyRevenue,
+        int $iterations = self::DEFAULT_ITERATIONS,
+        int $bins = 10,
+        ?int $seed = null,
+        int $startOffset = 0,
+        int $months = 1
+    ): array {
+        $this->seed($seed);
+
+        $monthlyRevenue = array_values($monthlyRevenue);
+
+        if (count($monthlyRevenue) < 2) {
+            return $this->simulateHistorical($monthlyRevenue, $iterations, $bins, $seed, $months);
+        }
+
+        $trend = $this->trendLine($monthlyRevenue);
+        $ratios = [];
+        foreach ($monthlyRevenue as $index => $value) {
+            $ratios[] = $value / $this->trendValue($trend, $index);
+        }
+
+        $distribution = $this->buildDistribution($ratios, $bins);
+        $results = [];
+
+        for ($i = 0; $i < $iterations; $i++) {
+            $total = 0.0;
+            for ($m = 0; $m < $months; $m++) {
+                $total += $this->trendValue($trend, $startOffset + $m) * $this->sampleFromDistribution($distribution);
+            }
+            $results[] = $total;
+        }
+
+        return $results;
+    }
+
+    /**
+     * Garis tren linier (metode kuadrat terkecil) dari deret bulanan.
+     *
+     * @param  array<int, float>  $series
+     * @return array{intercept: float, slope: float, floor: float}
+     */
+    public function trendLine(array $series): array
+    {
+        $series = array_values($series);
+        $n = count($series);
+        $meanX = ($n - 1) / 2;
+        $meanY = $n > 0 ? array_sum($series) / $n : 0.0;
+        $sxx = 0.0;
+        $sxy = 0.0;
+
+        foreach ($series as $x => $y) {
+            $sxx += ($x - $meanX) ** 2;
+            $sxy += ($x - $meanX) * ($y - $meanY);
+        }
+
+        $slope = $sxx > 0 ? $sxy / $sxx : 0.0;
+
+        return [
+            'intercept' => $meanY - $slope * $meanX,
+            'slope' => $slope,
+            // Batas bawah nilai tren (10% rata-rata) agar rasio tidak meledak
+            // saat garis tren mendekati nol atau negatif di awal deret.
+            'floor' => max($meanY * 0.1, 1.0),
+        ];
+    }
+
+    /**
+     * @param  array{intercept: float, slope: float, floor: float}  $trend
+     */
+    public function trendValue(array $trend, int $monthIndex): float
+    {
+        return max($trend['intercept'] + $trend['slope'] * $monthIndex, $trend['floor']);
+    }
+
+    /**
      * Combined forecast: sample historical base plus simulated opportunities.
      *
      * @param  array<int, array{value: float, probability: float|int}>  $opportunities

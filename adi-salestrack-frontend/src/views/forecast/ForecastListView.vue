@@ -14,6 +14,8 @@ import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
+import RenameForecastModal from '@/components/forecast/RenameForecastModal.vue'
+import { CopyPlus, Pencil } from 'lucide-vue-next'
 
 const router = useRouter()
 const ui = useUiStore()
@@ -48,6 +50,17 @@ const columns: ColumnDef[] = [
   { key: 'status', label: 'Status', render: (r) => h(BaseBadge, { value: r.status as string }) },
   { key: 'created_at', label: 'Dibuat', render: (r) => formatDate(r.created_at as string, true) },
 ]
+
+const canManage = auth.isAdmin || auth.isSalesManager
+const renameTarget = ref<{ id: number; name: string } | null>(null)
+
+function duplicate(row: Record<string, unknown>) {
+  router.push({ name: 'forecast-new', query: { from: String(row.id) } })
+}
+
+function openRename(row: Record<string, unknown>) {
+  renameTarget.value = { id: Number(row.id), name: (row.forecast_name as string) || (row.name as string) || '' }
+}
 
 function openDetail(row: Record<string, unknown>) {
   router.push({ name: 'forecast-detail', params: { id: Number(row.id) } })
@@ -108,7 +121,24 @@ onMounted(() => page.load())
         @action="router.push('/forecasts/new')"
         @view="openDetail"
         @delete="remove"
-      />
+      >
+        <template v-if="canManage" #row-actions="{ row }">
+          <button
+            class="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600"
+            title="Duplikat & Ubah (jalankan ulang dengan parameter yang disesuaikan)"
+            @click="duplicate(row)"
+          >
+            <CopyPlus class="h-4 w-4" />
+          </button>
+          <button
+            class="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+            title="Ganti nama"
+            @click="openRename(row)"
+          >
+            <Pencil class="h-4 w-4" />
+          </button>
+        </template>
+      </CrudTable>
       <Pagination
         :current-page="page.currentPage"
         :last-page="page.lastPage"
@@ -117,5 +147,13 @@ onMounted(() => page.load())
         @change="page.go"
       />
     </div>
+
+    <RenameForecastModal
+      :open="!!renameTarget"
+      :run-id="renameTarget?.id ?? null"
+      :current-name="renameTarget?.name ?? ''"
+      @close="renameTarget = null"
+      @renamed="page.load()"
+    />
   </div>
 </template>

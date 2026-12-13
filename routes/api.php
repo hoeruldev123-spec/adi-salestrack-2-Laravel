@@ -139,6 +139,7 @@ Route::prefix('v1')->group(function () {
             Route::get('forecasting/{forecast_run}/distribution', [ForecastRunController::class, 'distribution']);
             Route::get('forecasting/{forecast_run}/principals', [ForecastRunController::class, 'principals']);
             Route::get('forecasting/{forecast_run}/categories', [ForecastRunController::class, 'categories']);
+            Route::get('forecasting/{forecast_run}/product-services', [ForecastRunController::class, 'productServices']);
             Route::get('forecasting/{forecast_run}/evaluation', [ForecastRunController::class, 'evaluation']);
             Route::get('forecasting/{forecast_run}/recommendations', [ForecastRunController::class, 'recommendations']);
 
@@ -148,6 +149,8 @@ Route::prefix('v1')->group(function () {
             Route::post('forecasting/run', [ForecastRunController::class, 'store'])
                 ->middleware('role:ADMIN,SALES_MANAGER');
             Route::delete('forecasting/{forecast_run}', [ForecastRunController::class, 'destroy'])
+                ->middleware('role:ADMIN,SALES_MANAGER');
+            Route::patch('forecasting/{forecast_run}', [ForecastRunController::class, 'rename'])
                 ->middleware('role:ADMIN,SALES_MANAGER');
         });
 

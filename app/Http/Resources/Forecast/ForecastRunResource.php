@@ -26,12 +26,14 @@ class ForecastRunResource extends JsonResource
                 ?: $this->period_start?->toDateString(),
             'forecast_end_date' => $this->forecast_end_date?->toDateString()
                 ?: $this->period_end?->toDateString(),
+            'principal_id' => $this->principal_id,
             'principal' => $this->whenLoaded('principal', fn () => $this->principal ? [
                 'id' => $this->principal->id,
                 'name' => $this->principal->name,
             ] : null),
             'warnings' => $this->warnings ?? [],
             'simulation_count' => $this->simulation_count,
+            'use_trend' => (bool) $this->use_trend,
             'confidence_level' => $this->confidence_level,
             'target_revenue' => $this->target_revenue !== null ? (float) $this->target_revenue : null,
             'predicted_revenue' => $this->predicted_revenue !== null ? (float) $this->predicted_revenue : null,

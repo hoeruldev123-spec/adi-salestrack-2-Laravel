@@ -9,6 +9,7 @@ import {
   type ForecastRecommendation,
   type ForecastResultSummary,
   type ForecastRun,
+  type ProductServiceEstimate,
 } from '@/api/forecasts'
 import { useForecastStore } from '@/stores/forecast'
 import { useUiStore } from '@/stores/ui'
@@ -24,8 +25,11 @@ import PercentileTable from '@/components/forecast/PercentileTable.vue'
 import TargetProbability from '@/components/forecast/TargetProbability.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import RenameForecastModal from '@/components/forecast/RenameForecastModal.vue'
 import {
   AlertTriangle,
+  CopyPlus,
+  Pencil,
   FlaskConical,
   Lightbulb,
   LineChart,
@@ -37,6 +41,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const renameOpen = ref(false)
 const ui = useUiStore()
 const auth = useAuthStore()
 const forecastStore = useForecastStore()
@@ -49,6 +54,7 @@ const principals = ref<ForecastBreakdownItem[]>([])
 const categories = ref<ForecastBreakdownItem[]>([])
 const evaluation = ref<ForecastEvaluation | null>(null)
 const recommendations = ref<ForecastRecommendation[]>([])
+const productServices = ref<ProductServiceEstimate[]>([])
 const resultLoading = ref(false)
 const error = ref('')
 
@@ -125,6 +131,15 @@ async function loadResult() {
     principals.value = principalRows
     categories.value = categoryRows
     evaluation.value = evaluationData
+
+    productServices.value = []
+    if (polling.data?.forecast_type === 'HISTORICAL') {
+      try {
+        productServices.value = await forecastsApi.productServices(runId)
+      } catch {
+        productServices.value = []
+      }
+    }
 
     try {
       const recs = await forecastsApi.recommendations(runId, { per_page: 5 })
@@ -227,6 +242,13 @@ onMounted(async () => {
               {{ polling.data.forecast_name || polling.data.name }}
             </h2>
             <BaseBadge :value="polling.data.forecast_type" />
+            <span
+              v-if="polling.data.forecast_type === 'HISTORICAL'"
+              class="rounded-full px-2 py-0.5 text-xs font-medium"
+              :class="polling.data.use_trend ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600'"
+            >
+              {{ polling.data.use_trend ? 'Dengan tren' : 'Tanpa tren' }}
+            </span>
             <BaseBadge :value="polling.data.status" />
           </div>
           <p class="mt-1 text-sm text-slate-500">
@@ -247,6 +269,12 @@ onMounted(async () => {
           </button>
           <button v-if="canManage" class="btn-secondary btn-sm" @click="openRecommendations">
             <Lightbulb class="h-3.5 w-3.5" /> Rekomendasi
+          </button>
+          <button v-if="canManage" class="btn-secondary btn-sm" title="Buka form dengan parameter forecast ini, lalu jalankan sebagai forecast baru" @click="router.push({ name: 'forecast-new', query: { from: String(runId) } })">
+            <CopyPlus class="h-3.5 w-3.5" /> Duplikat &amp; Ubah
+          </button>
+          <button v-if="canManage" class="btn-secondary btn-sm" @click="renameOpen = true">
+            <Pencil class="h-3.5 w-3.5" /> Ganti Nama
           </button>
           <button v-if="canManage" class="btn-danger btn-sm" @click="removeRun">
             <Trash2 class="h-3.5 w-3.5" /> Hapus
@@ -348,6 +376,40 @@ onMounted(async () => {
             <h3 class="mb-4 text-sm font-semibold text-slate-800">Distribusi Revenue (Monte Carlo)</h3>
             <DistributionChart v-if="distribution" :distribution="distribution" />
             <div v-else class="py-16 text-center text-sm text-slate-500">Distribusi belum tersedia</div>
+          </div>
+        </div>
+
+        <div v-if="productServices.length" class="card overflow-hidden">
+          <div class="card-header">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-800">Estimasi Pendapatan Produk &amp; Jasa</h3>
+              <p class="text-xs text-slate-500">
+                Simulasi Monte Carlo yang sama dijalankan terpisah untuk item produk dan item jasa.
+                Persentil tidak dijumlahkan, jadi P50 produk + P50 jasa bisa sedikit berbeda dari P50 total.
+              </p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table-base">
+              <thead>
+                <tr>
+                  <th>Kelompok</th>
+                  <th class="text-right">Historis (periode data)</th>
+                  <th class="text-right">Worst Case (P10)</th>
+                  <th class="text-right">Most Likely (P50)</th>
+                  <th class="text-right">Best Case (P90)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in productServices" :key="row.category">
+                  <td class="font-medium text-slate-800">{{ row.label }}</td>
+                  <td class="text-right tabular-nums">{{ formatRupiah(row.historical_total) }}</td>
+                  <td class="text-right tabular-nums text-red-600">{{ formatRupiah(row.worst_case) }}</td>
+                  <td class="text-right font-medium tabular-nums">{{ formatRupiah(row.most_likely) }}</td>
+                  <td class="text-right tabular-nums text-emerald-600">{{ formatRupiah(row.best_case) }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -579,4 +641,11 @@ onMounted(async () => {
       </div>
     </div>
   </BaseModal>
+  <RenameForecastModal
+    :open="renameOpen"
+    :run-id="runId"
+    :current-name="polling.data?.forecast_name || polling.data?.name || ''"
+    @close="renameOpen = false"
+    @renamed="(name) => { if (polling.data) { polling.data.forecast_name = name; polling.data.name = name } }"
+  />
 </template>

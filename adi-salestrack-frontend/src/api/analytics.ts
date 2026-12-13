@@ -35,6 +35,16 @@ export interface DashboardData {
   pipeline_by_stage?: Array<{ stage: string; value: number; count: number }>
   recent_opportunities?: RecentOpportunity[]
   top_sales?: TopSales[]
+  deal_status?: DealStatus
+}
+
+export interface DealStatus {
+  won: number
+  won_value: number
+  lost: number
+  lost_value: number
+  open: number
+  open_value: number
 }
 
 export interface RevenueData {
@@ -48,6 +58,9 @@ export interface PipelineData {
   open_count: number
   won_count: number
   lost_count: number
+  open_value: number
+  won_value: number
+  lost_value: number
   win_rate: number
   by_stage?: Array<{ stage: string; value: number; count: number }>
 }
@@ -161,12 +174,12 @@ function mapTopSales(raw: RawPerformance['by_salesperson']): TopSales[] {
 }
 
 export const analyticsApi = {
-  dashboard: async (year?: number | string) => {
+  dashboard: async (params: Record<string, unknown> = { year: 'ALL' }) => {
     const [dash, rev, pipe, perf] = await Promise.all([
-      apiGet<RawDashboard>('/analytics/dashboard', { params: { year } }),
-      apiGet<RawRevenue>('/analytics/revenue', { params: { year } }),
-      apiGet<RawPipeline>('/analytics/pipeline', { params: { year } }),
-      apiGet<RawPerformance>('/analytics/performance', { params: { year } }),
+      apiGet<RawDashboard>('/analytics/dashboard', { params }),
+      apiGet<RawRevenue>('/analytics/revenue', { params }),
+      apiGet<RawPipeline>('/analytics/pipeline', { params }),
+      apiGet<RawPerformance>('/analytics/performance', { params }),
     ])
     let recent: Opportunity[] = []
     try {
@@ -202,6 +215,14 @@ export const analyticsApi = {
       pipeline_by_stage: stageBreakdown(pipe),
       recent_opportunities: recent.map(mapRecentOpportunity),
       top_sales: mapTopSales(perf.by_salesperson),
+      deal_status: {
+        won: pipe.won ?? 0,
+        won_value: pipe.won_value ?? 0,
+        lost: pipe.lost ?? 0,
+        lost_value: pipe.lost_value ?? 0,
+        open: pipe.open ?? 0,
+        open_value: pipe.open_value ?? 0,
+      },
     } as unknown as DashboardData
   },
   revenue: async (params?: Record<string, unknown>) => {
@@ -231,6 +252,9 @@ export const analyticsApi = {
       open_count: raw.open ?? 0,
       won_count: raw.won ?? 0,
       lost_count: raw.lost ?? 0,
+      open_value: raw.open_value ?? 0,
+      won_value: raw.won_value ?? 0,
+      lost_value: raw.lost_value ?? 0,
       win_rate: raw.win_rate,
       by_stage: stageBreakdown(raw),
     } as PipelineData

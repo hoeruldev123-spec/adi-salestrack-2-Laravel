@@ -32,6 +32,7 @@ class StoreForecastRunRequest extends FormRequest
             'start_period' => ['required_without_all:forecast_start_date,period_start', 'nullable', 'date'],
             'end_period' => ['required_without_all:forecast_end_date,period_end', 'nullable', 'date'],
             'simulation_count' => ['sometimes', 'integer', 'min:100', 'max:1000000'],
+            'use_trend' => ['sometimes', 'boolean'],
             'confidence_level' => ['sometimes', 'integer', 'between:50,99'],
             'target_revenue' => ['nullable', 'numeric', 'min:0'],
             'actual_revenue' => ['nullable', 'numeric', 'min:0'],

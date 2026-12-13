@@ -1,10 +1,11 @@
-import { apiDelete, apiGet, apiList, apiPost } from './http'
+import { apiDelete, apiGet, apiList, apiPost, http } from './http'
 
 export interface ForecastRun {
   id: number
   name: string
   forecast_name?: string | null
   forecast_type: string
+  use_trend?: boolean
   forecast_scope?: string | null
   revenue_category?: string | null
   period_start?: string | null
@@ -233,11 +234,59 @@ export interface EvaluationResult {
   forecast: Array<{ period: string; value: number }>
 }
 
+export interface ProductServiceEstimate {
+  category: 'PRODUCT' | 'SERVICE'
+  label: string
+  mean: number
+  worst_case: number
+  most_likely: number
+  best_case: number
+  historical_total: number
+}
+
+export interface AnnualBacktestRow {
+  year: number
+  months: number
+  training_period: { start: string; end: string }
+  actual: number
+  forecast: number
+  mean: number
+  p10: number
+  p90: number
+  within_p10_p90: boolean
+  absolute_error: number
+  error_percentage: number | null
+}
+
+export interface AnnualBacktestVariant {
+  key: string
+  label: string
+  use_trend: boolean
+  gap_years: number
+  rows: AnnualBacktestRow[]
+  mape: number | null
+  accuracy: number | null
+  mae: number | null
+  interpretation: string | null
+  interval_coverage: number
+}
+
+export interface AnnualBacktest {
+  method: 'ANNUAL_BACKTEST'
+  point_forecast: string
+  seed: number
+  iterations: number
+  data_period: { start: string; end: string }
+  variants: AnnualBacktestVariant[]
+  note: string | null
+}
+
 interface RawForecastRun {
   id: number
   name: string
   forecast_name?: string | null
   forecast_type: string
+  use_trend?: boolean
   forecast_scope?: string | null
   revenue_category?: string | null
   period_start?: string | null
@@ -287,6 +336,7 @@ function mapRun(raw: RawForecastRun): ForecastRun {
     name: raw.name,
     forecast_name: raw.forecast_name,
     forecast_type: raw.forecast_type,
+    use_trend: Boolean(raw.use_trend),
     forecast_scope: raw.forecast_scope,
     revenue_category: raw.revenue_category,
     period_start: raw.period_start,
@@ -296,6 +346,7 @@ function mapRun(raw: RawForecastRun): ForecastRun {
     forecast_start_date: raw.forecast_start_date,
     forecast_end_date: raw.forecast_end_date,
     principal: raw.principal,
+    principal_id: raw.principal_id ?? raw.principal?.id ?? null,
     warnings: raw.warnings ?? [],
     simulation_count: raw.simulation_count,
     confidence_level: raw.confidence_level,
@@ -365,11 +416,18 @@ export const forecastsApi = {
     return { id: raw.forecast_run_id, status: raw.status, ...payload } as ForecastRun
   },
   remove: (id: number) => apiDelete(`/forecasting/${id}`),
+  /** Hanya mengganti nama; parameter dan hasil simulasi tidak berubah. */
+  rename: async (id: number, forecastName: string) => {
+    const res = await http.patch<{ data: RawForecastRun }>(`/forecasting/${id}`, { forecast_name: forecastName })
+    return mapRun(res.data.data)
+  },
   configuration: () => apiGet<ForecastConfiguration>('/forecasting/configuration'),
   resultSummary: (id: number) => apiGet<ForecastResultSummary | null>(`/forecasting/${id}/results`),
   distribution: (id: number) => apiGet<ForecastDistribution>(`/forecasting/${id}/distribution`),
   principals: (id: number) => apiGet<ForecastBreakdownItem[]>(`/forecasting/${id}/principals`),
   categories: (id: number) => apiGet<ForecastBreakdownItem[]>(`/forecasting/${id}/categories`),
+  productServices: (id: number) => apiGet<ProductServiceEstimate[]>(`/forecasting/${id}/product-services`),
+  annualBacktest: (id: number) => apiGet<AnnualBacktest>(`/forecast-runs/${id}/backtest`, { params: { method: 'annual' } }),
   monthlyEvaluation: (id: number) => apiGet<ForecastEvaluation>(`/forecasting/${id}/evaluation`),
   recommendations: async (id: number, params?: Record<string, unknown>) => {
     const res = await apiList<ForecastRecommendation>(`/forecasting/${id}/recommendations`, { params })

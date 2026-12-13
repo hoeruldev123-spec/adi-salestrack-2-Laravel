@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { forecastsApi, type ForecastEvaluation } from '@/api/forecasts'
+import { forecastsApi, type AnnualBacktest, type ForecastEvaluation } from '@/api/forecasts'
 import { useFormat } from '@/composables/useFormat'
 import { rupiahAxisTick, rupiahTooltipLabel } from '@/utils/chartFormat'
 import { getApiErrorMessage } from '@/utils/form'
@@ -16,6 +16,34 @@ const runId = Number(route.params.id)
 const loading = ref(true)
 const error = ref('')
 const evaluation = ref<ForecastEvaluation | null>(null)
+const annual = ref<AnnualBacktest | null>(null)
+const annualError = ref('')
+const annualLoading = ref(true)
+const selectedVariant = ref('trend_1y')
+
+const activeVariant = computed(
+  () => annual.value?.variants.find((v) => v.key === selectedVariant.value) ?? annual.value?.variants[0] ?? null,
+)
+
+function mapeTone(mape: number | null) {
+  if (mape == null) return 'text-slate-500'
+  if (mape < 10) return 'text-emerald-600'
+  if (mape < 20) return 'text-primary-600'
+  if (mape < 50) return 'text-amber-600'
+  return 'text-red-600'
+}
+
+async function loadAnnual() {
+  annualLoading.value = true
+  annualError.value = ''
+  try {
+    annual.value = await forecastsApi.annualBacktest(runId)
+  } catch (e) {
+    annualError.value = getApiErrorMessage(e)
+  } finally {
+    annualLoading.value = false
+  }
+}
 
 const chartConfig = computed(() => {
   const periods = evaluation.value?.periods ?? []
@@ -54,6 +82,7 @@ const chartConfig = computed(() => {
 })
 
 onMounted(async () => {
+  void loadAnnual()
   loading.value = true
   error.value = ''
   try {
@@ -72,12 +101,79 @@ onMounted(async () => {
       <div>
         <h2 class="text-base font-semibold text-slate-900">Evaluasi Forecast</h2>
         <p class="text-xs text-slate-500">
-          Perbandingan forecast vs pendapatan aktual per bulan.
+          Backtest tahunan dan perbandingan forecast vs pendapatan aktual per bulan.
         </p>
       </div>
       <button class="btn-secondary btn-sm" @click="router.push({ name: 'forecast-detail', params: { id: runId } })">
         Kembali ke Hasil Prediksi
       </button>
+    </div>
+
+    <div class="card overflow-hidden">
+      <div class="card-header">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-800">Backtest Tahunan (MAPE per Tahun)</h3>
+          <p class="text-xs text-slate-500">
+            Setiap tahun diprediksi hanya dari data sebelum tahun itu, lalu P50 dibandingkan dengan pendapatan aktual.
+            Akurasi = 100% − MAPE.
+          </p>
+        </div>
+      </div>
+
+      <div v-if="annualLoading" class="h-40 animate-pulse bg-slate-50"></div>
+      <p v-else-if="annualError" class="p-5 text-sm text-slate-500">{{ annualError }}</p>
+
+      <template v-else-if="annual && activeVariant">
+        <div class="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
+          <button
+            v-for="variant in annual.variants"
+            :key="variant.key"
+            type="button"
+            class="rounded-xl border p-3 text-left transition"
+            :class="variant.key === activeVariant.key ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-200' : 'border-slate-200 hover:border-slate-300'"
+            @click="selectedVariant = variant.key"
+          >
+            <p class="text-xs font-medium text-slate-600">{{ variant.label }}</p>
+            <p class="mt-1 text-lg font-bold tabular-nums" :class="mapeTone(variant.mape)">
+              MAPE {{ variant.mape != null ? formatPercent(variant.mape, 2) : '-' }}
+            </p>
+            <p class="text-xs text-slate-500">
+              {{ variant.interpretation || '-' }} · akurasi {{ variant.accuracy != null ? formatPercent(variant.accuracy, 2) : '-' }}
+            </p>
+            <p class="text-xs text-slate-400">Aktual dalam rentang P10–P90: {{ formatPercent(variant.interval_coverage, 0) }}</p>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="table-base">
+            <thead>
+              <tr>
+                <th>Tahun Uji</th>
+                <th>Data Latih</th>
+                <th class="text-right">Aktual</th>
+                <th class="text-right">Prediksi (P50)</th>
+                <th class="text-right">Rentang P10–P90</th>
+                <th class="text-right">Error (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in activeVariant.rows" :key="row.year">
+                <td class="font-medium text-slate-800">
+                  {{ row.year }}<span v-if="row.months < 12" class="text-xs text-slate-400"> ({{ row.months }} bln)</span>
+                </td>
+                <td class="text-xs text-slate-500">{{ row.training_period.start }} s.d. {{ row.training_period.end }}</td>
+                <td class="text-right tabular-nums">{{ formatRupiah(row.actual) }}</td>
+                <td class="text-right font-medium tabular-nums">{{ formatRupiah(row.forecast) }}</td>
+                <td class="text-right text-xs tabular-nums" :class="row.within_p10_p90 ? 'text-emerald-600' : 'text-red-600'">
+                  {{ formatRupiahCompact(row.p10) }} – {{ formatRupiahCompact(row.p90) }}
+                </td>
+                <td class="text-right tabular-nums">{{ row.error_percentage != null ? formatPercent(row.error_percentage, 2) : '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="annual.note" class="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{{ annual.note }}</p>
+      </template>
     </div>
 
     <div v-if="loading" class="card h-64 animate-pulse"></div>

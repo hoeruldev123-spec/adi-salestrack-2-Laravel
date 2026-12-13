@@ -2,7 +2,10 @@
 
 namespace App\Services\Forecast;
 
+use App\Enums\ForecastType;
+use App\Enums\TransactionStatus;
 use App\Models\ForecastRun;
+use Illuminate\Support\Facades\DB;
 use App\Models\ForecastSimulation;
 use Illuminate\Support\Collection;
 
@@ -139,6 +142,10 @@ class ForecastResultService
      */
     public function byPrincipal(ForecastRun $run): array
     {
+        if ($this->isHistorical($run)) {
+            return $this->historicalShares($run, 'principal');
+        }
+
         return $this->groupBreakdown(
             $this->opportunities->opportunities($run),
             fn (array $opportunity) => [
@@ -157,6 +164,10 @@ class ForecastResultService
      */
     public function byCategory(ForecastRun $run): array
     {
+        if ($this->isHistorical($run)) {
+            return $this->historicalShares($run, 'category');
+        }
+
         $opportunities = $this->opportunities->opportunities($run);
         $groups = $this->emptyCategoryGroups();
 
@@ -245,6 +256,97 @@ class ForecastResultService
                 'expected_revenue' => 0.0,
             ];
         }
+
+        return $groups;
+    }
+
+    private function isHistorical(ForecastRun $run): bool
+    {
+        return $run->forecast_type === ForecastType::HISTORICAL->value;
+    }
+
+    /**
+     * Rincian untuk forecast historis (tanpa opportunity): P50 hasil simulasi dibagi
+     * menurut porsi pendapatan tiap principal/kategori pada periode data historis run.
+     * estimated_value = pendapatan historis, expected_revenue = porsi x P50.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function historicalShares(ForecastRun $run, string $groupBy): array
+    {
+        $result = $run->result()->first();
+        $projected = $result ? (float) ($result->p50 ?? $result->median ?? 0) : 0.0;
+
+        $cutoff = $run->forecastStart()->copy()->subDay()->endOfDay();
+        $end = $run->historicalEnd()->min($cutoff);
+
+        $query = DB::table('sales_transaction_items')
+            ->join('sales_transactions', 'sales_transactions.id', '=', 'sales_transaction_items.sales_transaction_id')
+            ->join('products', 'products.id', '=', 'sales_transaction_items.product_id')
+            ->where('sales_transactions.status', TransactionStatus::PAID->value)
+            ->whereBetween('sales_transactions.transaction_date', [
+                $run->historicalStart()->toDateString(),
+                $end->toDateString(),
+            ]);
+
+        if ($groupBy === 'principal') {
+            $rows = $query->leftJoin('principals', 'principals.id', '=', 'products.principal_id')
+                ->select(
+                    'principals.id as group_id',
+                    'principals.name as group_label',
+                    DB::raw('SUM(sales_transaction_items.subtotal) as revenue'),
+                    DB::raw('COUNT(DISTINCT sales_transactions.id) as trx_count')
+                )
+                ->groupBy('principals.id', 'principals.name')
+                ->get();
+        } else {
+            $rows = $query->select(
+                DB::raw('UPPER(COALESCE(products.product_type, products.type)) as group_id'),
+                DB::raw('UPPER(COALESCE(products.product_type, products.type)) as group_label'),
+                DB::raw('SUM(sales_transaction_items.subtotal) as revenue'),
+                DB::raw('COUNT(DISTINCT sales_transactions.id) as trx_count')
+            )
+                ->groupBy(DB::raw('UPPER(COALESCE(products.product_type, products.type))'))
+                ->get();
+        }
+
+        $total = (float) $rows->sum('revenue');
+        if ($total <= 0) {
+            return [];
+        }
+
+        $groups = [];
+        foreach ($rows as $row) {
+            $revenue = (float) $row->revenue;
+            if ($groupBy === 'principal') {
+                $groups[] = [
+                    'principal_id' => $row->group_id !== null ? (int) $row->group_id : null,
+                    'principal' => $row->group_label ?: 'Unassigned',
+                    'opportunity_count' => (int) $row->trx_count,
+                    'estimated_value' => round($revenue, 2),
+                    'expected_revenue' => round($projected * $revenue / $total, 2),
+                    'share' => round($revenue / $total, 4),
+                ];
+            } else {
+                $category = in_array($row->group_label, ['LICENSE', 'HARDWARE', 'CLOUD', 'SERVICE'], true)
+                    ? $row->group_label
+                    : 'OTHER';
+                $groups[$category] ??= [
+                    'category' => $category,
+                    'opportunity_count' => 0,
+                    'estimated_value' => 0.0,
+                    'expected_revenue' => 0.0,
+                    'share' => 0.0,
+                ];
+                $groups[$category]['opportunity_count'] += (int) $row->trx_count;
+                $groups[$category]['estimated_value'] = round($groups[$category]['estimated_value'] + $revenue, 2);
+                $groups[$category]['expected_revenue'] = round($groups[$category]['expected_revenue'] + $projected * $revenue / $total, 2);
+                $groups[$category]['share'] = round($groups[$category]['share'] + $revenue / $total, 4);
+            }
+        }
+
+        $groups = array_values($groups);
+        usort($groups, fn (array $a, array $b) => $b['expected_revenue'] <=> $a['expected_revenue']);
 
         return $groups;
     }

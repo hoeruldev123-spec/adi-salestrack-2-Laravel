@@ -4,16 +4,17 @@ import { analyticsApi, type PipelineData } from '@/api/analytics'
 import { useFormat } from '@/composables/useFormat'
 import { rupiahAxisTick, rupiahTooltipLabel } from '@/utils/chartFormat'
 import { useUiStore } from '@/stores/ui'
-import { AVAILABLE_YEARS } from '@/constants'
+import PeriodFilter from '@/components/common/PeriodFilter.vue'
+import { periodLabel, periodParams, isAllPeriod } from '@/utils/period'
+import { usePeriodFilter } from '@/composables/usePeriodFilter'
 import BaseChart from '@/components/charts/BaseChart.vue'
-import BaseSelect from '@/components/common/BaseSelect.vue'
 import KpiCard from '@/components/analytics/KpiCard.vue'
-import { Layers, CircleCheck, Percent, Banknote } from 'lucide-vue-next'
+import { Layers, CircleCheck, CircleX, Percent, Banknote } from 'lucide-vue-next'
 
 const { formatRupiah, formatRupiahCompact, formatPercent } = useFormat()
 const ui = useUiStore()
 
-const year = ref<number | 'ALL'>('ALL')
+const period = usePeriodFilter()
 const revenue = ref<Awaited<ReturnType<typeof analyticsApi.revenue>> | null>(null)
 const pipeline = ref<PipelineData | null>(null)
 const performance = ref<Awaited<ReturnType<typeof analyticsApi.performance>> | null>(null)
@@ -28,9 +29,9 @@ async function load() {
   loading.value = true
   try {
     const [rev, pipe, perf] = await Promise.all([
-      analyticsApi.revenue({ year: year.value }),
-      analyticsApi.pipeline({ year: year.value }),
-      analyticsApi.performance({ year: year.value }),
+      analyticsApi.revenue(periodParams(period.value)),
+      analyticsApi.pipeline(periodParams(period.value)),
+      analyticsApi.performance(periodParams(period.value)),
     ])
     revenue.value = rev
     pipeline.value = pipe
@@ -150,21 +151,22 @@ onMounted(load)
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-2">
         <label class="text-sm font-medium text-slate-700">Filter Periode:</label>
-        <BaseSelect v-model="year" :options="AVAILABLE_YEARS" all-label="Semua Periode" all-value="ALL" width="w-44" @change="load" />
+        <PeriodFilter v-model="period" @change="load" />
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div class="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
       <KpiCard title="Total Revenue" :value="formatRupiahCompact(totalRevenue)" :exact="formatRupiah(totalRevenue)" :loading="loading" :icon="Banknote" color="emerald" />
       <KpiCard title="Total Pipeline" :value="formatRupiahCompact(pipeline?.total_pipeline)" :exact="formatRupiah(pipeline?.total_pipeline)" :loading="loading" :icon="Layers" color="indigo" />
       <KpiCard title="Open Deals" :value="String(pipeline?.open_count ?? '-')" :loading="loading" :icon="Layers" color="blue" />
       <KpiCard title="Won Deals" :value="String(pipeline?.won_count ?? '-')" :loading="loading" :icon="CircleCheck" color="cyan" />
+      <KpiCard title="Lost Deals" :value="String(pipeline?.lost_count ?? '-')" :exact="formatRupiah(pipeline?.lost_value)" :loading="loading" :icon="CircleX" color="red" />
       <KpiCard title="Win Rate" :value="formatPercent(pipeline?.win_rate)" :loading="loading" :icon="Percent" color="purple" />
     </div>
 
     <div class="grid gap-4 lg:grid-cols-2">
       <div class="card p-5">
-        <h3 class="mb-4 text-sm font-semibold text-slate-800">Revenue {{ year === 'ALL' ? '(Semua Periode)' : year }}</h3>
+        <h3 class="mb-4 text-sm font-semibold text-slate-800">Revenue {{ isAllPeriod(period) ? '(Semua Periode)' : periodLabel(period) }}</h3>
         <BaseChart v-if="(revenue?.data ?? []).length" :config="revenueChart" :height="280" />
         <p v-else-if="!loading" class="py-16 text-center text-sm text-slate-500">Belum ada data revenue</p>
       </div>
@@ -183,7 +185,7 @@ onMounted(load)
     </div>
 
     <div class="card p-5">
-      <h3 class="mb-4 text-sm font-semibold text-slate-800">Performa Sales {{ year === 'ALL' ? '(Semua Periode)' : year }}</h3>
+      <h3 class="mb-4 text-sm font-semibold text-slate-800">Performa Sales {{ isAllPeriod(period) ? '(Semua Periode)' : periodLabel(period) }}</h3>
       <BaseChart v-if="(performance?.sales ?? []).length" :config="performanceChart" :height="Math.max(260, (performance?.sales?.length ?? 0) * 48)" />
       <p v-else-if="!loading" class="py-16 text-center text-sm text-slate-500">Belum ada data performa</p>
     </div>

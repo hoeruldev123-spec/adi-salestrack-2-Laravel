@@ -8,7 +8,7 @@ withDefaults(
     /** Nilai lengkap (mis. Rupiah penuh) ditampilkan kecil di bawah angka ringkas + tooltip */
     exact?: string
     icon?: Component
-    color?: 'indigo' | 'emerald' | 'blue' | 'amber' | 'purple' | 'cyan'
+    color?: 'indigo' | 'emerald' | 'blue' | 'amber' | 'purple' | 'cyan' | 'red'
     hint?: string
     loading?: boolean
   }>(),
@@ -22,6 +22,7 @@ const colorMap: Record<string, string> = {
   amber: 'bg-amber-100 text-amber-600',
   purple: 'bg-purple-100 text-purple-600',
   cyan: 'bg-cyan-100 text-cyan-600',
+  red: 'bg-red-100 text-red-600',
 }
 </script>
 
