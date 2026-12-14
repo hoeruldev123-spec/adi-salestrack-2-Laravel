@@ -47,6 +47,8 @@ class DatabaseSeeder extends Seeder
     /** Titik data penelitian: transaksi terakhir September 2025, data diambil per 30 September 2025. */
     private const RESEARCH_CUTOFF = '2025-09-30';
 
+    private const RESEARCH_START = '2020-01-01';
+
     public function run(): void
     {
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
@@ -342,6 +344,8 @@ class DatabaseSeeder extends Seeder
             $leadDate = ! empty($record['created_date'])
                 ? Carbon::parse($record['created_date'])
                 : $closingDate->copy()->subDays(random_int(30, 90));
+            // Periode data penelitian dimulai 1 Januari 2020: deal awal tidak boleh tercatat 2019.
+            $leadDate = $leadDate->max(Carbon::parse(self::RESEARCH_START));
             $activityEnd = $isOpen ? $closingDate->copy()->min(Carbon::parse(self::RESEARCH_CUTOFF)) : $closingDate;
 
             $stage = OpportunityStage::CLOSING->value;

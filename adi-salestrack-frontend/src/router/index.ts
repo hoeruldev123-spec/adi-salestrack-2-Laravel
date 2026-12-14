@@ -11,6 +11,13 @@ const router = createRouter({
       meta: { title: 'Selamat Datang', public: true },
     },
     {
+      // Presentasi sidang TA: halaman publik, dibuka manual lewat URL (tidak ditautkan dari /welcome).
+      path: '/presentasi',
+      name: 'presentasi',
+      component: () => import('@/views/presentation/PresentationView.vue'),
+      meta: { title: 'Presentasi Sidang', public: true },
+    },
+    {
       path: '/verify',
       name: 'verify',
       component: () => import('@/views/auth/VerifyView.vue'),
