@@ -34,6 +34,12 @@ class PrincipalService
 
     public function delete(MasterPrincipal $principal): void
     {
+        \App\Support\DeletionGuard::ensureUnused($principal->id, [
+            ['opportunities', 'principal_id', 'opportunity'],
+            ['products', 'principal_id', 'produk'],
+            ['sales_transactions', 'principal_id', 'transaksi'],
+        ], 'Principal');
+
         $principal->delete();
     }
 }

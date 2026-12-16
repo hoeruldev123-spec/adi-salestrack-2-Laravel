@@ -40,6 +40,11 @@ class ProductService
 
     public function delete(Product $product): void
     {
+        \App\Support\DeletionGuard::ensureUnused($product->id, [
+            ['opportunity_items', 'product_id', 'item opportunity'],
+            ['sales_transaction_items', 'product_id', 'item transaksi'],
+        ], 'Produk');
+
         $product->delete();
     }
 }

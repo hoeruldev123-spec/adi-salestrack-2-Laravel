@@ -61,6 +61,10 @@ class ProductCategoryController extends Controller
 
     public function destroy(ProductCategory $productCategory)
     {
+        \App\Support\DeletionGuard::ensureUnused($productCategory->id, [
+            ['products', 'category_id', 'produk'],
+        ], 'Kategori produk');
+
         $productCategory->delete();
 
         return ApiResponse::success(null, 'Product category deleted successfully');

@@ -64,6 +64,11 @@ class PriceListController extends Controller
 
     public function destroy(PriceList $priceList)
     {
+        \App\Support\DeletionGuard::ensureUnused($priceList->id, [
+            ['opportunity_items', 'price_list_id', 'item opportunity'],
+            ['sales_transaction_items', 'price_list_id', 'item transaksi'],
+        ], 'Price list');
+
         $priceList->delete();
 
         return ApiResponse::success(null, 'Price list deleted successfully');

@@ -54,6 +54,11 @@ class CompanyService
 
     public function delete(Company $company): void
     {
+        \App\Support\DeletionGuard::ensureUnused($company->id, [
+            ['opportunities', 'company_id', 'opportunity'],
+            ['sales_transactions', 'company_id', 'transaksi'],
+        ], 'Klien');
+
         $company->delete();
     }
 }
