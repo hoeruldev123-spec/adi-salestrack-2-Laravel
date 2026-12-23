@@ -220,12 +220,11 @@ onMounted(async () => {
     const run = await forecastsApi.get(runId)
     polling.data = run
     forecastStore.currentRun = run
-    if (run.status === 'COMPLETED') {
-      await loadResult()
-    } else if (!isDone(run)) {
-      polling.start(false)
+    // Run COMPLETED: hasil dan scenario dimuat oleh watch status di atas.
+    if (run.status !== 'COMPLETED') {
+      if (!isDone(run)) polling.start(false)
+      await loadScenarios()
     }
-    await loadScenarios()
   } catch (e) {
     error.value = getApiErrorMessage(e)
   }
@@ -605,7 +604,7 @@ onMounted(async () => {
     </template>
   </div>
 
-  <div v-else class="card p-10 text-center text-sm text-slate-500">Memuat forecast...</div>
+  <div v-else class="card p-10 text-center text-sm" :class="error ? 'text-red-600' : 'text-slate-500'">{{ error || 'Memuat forecast...' }}</div>
 
   <BaseModal :open="scenarioModal" title="Hasil Scenario" width="max-w-xl" @close="scenarioModal = false">
     <div v-if="scenarioResult" class="space-y-4">
@@ -646,6 +645,6 @@ onMounted(async () => {
     :run-id="runId"
     :current-name="polling.data?.forecast_name || polling.data?.name || ''"
     @close="renameOpen = false"
-    @renamed="(name) => { if (polling.data) { polling.data.forecast_name = name; polling.data.name = name } }"
+    @renamed="(name) => { if (polling.data) { polling.data = { ...polling.data, forecast_name: name, name } } }"
   />
 </template>

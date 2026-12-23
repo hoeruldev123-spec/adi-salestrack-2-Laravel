@@ -44,5 +44,7 @@ export function usePolling<T>(fetcher: () => Promise<T>, isDone: (data: T) => bo
 
   onUnmounted(stop)
 
-  return { ...state, start, stop }
+  // Jangan di-spread ({ ...state }): hasilnya objek biasa yang tidak reaktif,
+  // sehingga tampilan tidak pernah diperbarui saat data masuk.
+  return Object.assign(state, { start, stop })
 }

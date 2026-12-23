@@ -23,6 +23,7 @@ import {
   ArrowRight,
   RefreshCw,
   CheckCircle2,
+  LineChart,
   X,
 } from 'lucide-vue-next'
 
@@ -224,6 +225,14 @@ onMounted(loadRuns)
         </div>
         <button class="btn-secondary text-xs" @click="loadRunDetails(selectedRunId!)" title="Muat ulang">
           <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
+        </button>
+        <button
+          v-if="selectedRunId"
+          class="btn-secondary text-xs"
+          title="Lihat backtest tahunan dan MAPE simulasi ini"
+          @click="router.push({ name: 'forecast-evaluation', params: { id: selectedRunId } })"
+        >
+          <LineChart class="h-3.5 w-3.5" /> Evaluasi MAPE
         </button>
         <button class="btn-primary text-xs" @click="router.push('/forecasts/new')">
           + Simulasi Baru

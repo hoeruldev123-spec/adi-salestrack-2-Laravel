@@ -116,6 +116,7 @@ onMounted(() => page.load())
         :rows="page.items as unknown[]"
         :loading="page.loading"
         action-label="Buat Forecast Run"
+        :show-view="true"
         :show-edit="false"
         :show-delete="auth.isAdmin || auth.isSalesManager"
         @action="router.push('/forecasts/new')"
