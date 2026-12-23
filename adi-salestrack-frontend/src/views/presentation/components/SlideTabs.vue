@@ -14,8 +14,10 @@ const props = withDefaults(
     /** vertical: daftar tab di kiri (cocok untuk tab berlabel panjang) */
     vertical?: boolean
     dark?: boolean
+    /** dense: tab lebih rapat, untuk daftar panjang (mis. 10 use case) */
+    dense?: boolean
   }>(),
-  { vertical: false, dark: false },
+  { vertical: false, dark: false, dense: false },
 )
 
 const index = ref(0)
@@ -47,7 +49,7 @@ useSlideSteps({
     <div
       class="pt-list flex shrink-0 gap-1.5 rounded-2xl p-1.5"
       :class="[
-        vertical ? 'flex-row flex-wrap md:w-[17rem] md:flex-col' : 'flex-wrap self-start',
+        vertical ? (dense ? 'flex-row flex-wrap md:w-[15rem] md:flex-col md:gap-1' : 'flex-row flex-wrap md:w-[17rem] md:flex-col') : 'flex-wrap self-start',
         dark ? 'bg-white/5 ring-1 ring-white/10' : 'bg-white/80 shadow-sm ring-1 ring-slate-200 backdrop-blur',
       ]"
       role="tablist"
@@ -58,14 +60,15 @@ useSlideSteps({
         type="button"
         role="tab"
         :aria-selected="i === index"
-        class="pt-tab group relative flex items-center gap-2 rounded-xl px-3.5 py-2 text-left text-[0.95rem] font-medium transition-all duration-300"
-        :class="
+        class="pt-tab group relative flex items-center gap-2 rounded-xl text-left font-medium transition-all duration-300"
+        :class="[
+          dense ? 'px-2.5 py-1.5 text-[0.85rem] leading-tight' : 'px-3.5 py-2 text-[0.95rem]',
           i === index
             ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30'
             : dark
               ? 'text-slate-300 hover:bg-white/10 hover:text-white'
-              : 'text-slate-600 hover:bg-primary-50 hover:text-primary-700'
-        "
+              : 'text-slate-600 hover:bg-primary-50 hover:text-primary-700',
+        ]"
         @click="select(i)"
       >
         <span

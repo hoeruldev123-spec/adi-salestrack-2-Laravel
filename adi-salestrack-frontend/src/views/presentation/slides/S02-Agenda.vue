@@ -4,9 +4,9 @@ export const notes = `
 Presentasi ini terdiri dari lima bagian.
 
 Pertama pendahuluan: latar belakang, penelitian terdahulu, rumusan masalah, tujuan, dan batasan.
-Kedua metodologi: tahapan penelitian dan cara kerja algoritma Monte Carlo.
-Ketiga perancangan sistem: data, arsitektur, use case, dan tampilan aplikasi.
-Keempat hasil: proyeksi 2027, evaluasi MAPE, dan pengujian.
+Kedua metodologi: tahapan penelitian, cara kerja algoritma Monte Carlo, dan validasi perhitungan manual terhadap aplikasi.
+Ketiga perancangan sistem: data, arsitektur, use case, activity, sequence, class diagram, dan tampilan aplikasi.
+Keempat hasil: proyeksi 2027, evaluasi MAPE, Black Box Testing, dan UAT.
 Terakhir kesimpulan dan saran.
 `
 </script>
@@ -17,10 +17,10 @@ import SlideFrame from '../components/SlideFrame.vue'
 
 const sections = [
   { icon: BookOpen, title: 'Pendahuluan', items: ['Latar belakang', 'Penelitian terdahulu', 'Rumusan masalah & tujuan', 'Batasan'], slides: 'S03–S07' },
-  { icon: FlaskConical, title: 'Metodologi', items: ['Tahapan penelitian', 'Monte Carlo klasik', 'Komponen tren'], slides: 'S08–S10' },
-  { icon: Layers3, title: 'Perancangan Sistem', items: ['Data penelitian', 'Arsitektur', 'Use case, activity, sequence & class diagram', 'Tampilan aplikasi'], slides: 'S11–S17' },
-  { icon: LineChart, title: 'Hasil & Pengujian', items: ['Proyeksi 2027', 'Evaluasi MAPE', 'Black Box Testing'], slides: 'S18–S20' },
-  { icon: Lightbulb, title: 'Penutup', items: ['Kesimpulan', 'Saran'], slides: 'S21–S22' },
+  { icon: FlaskConical, title: 'Metodologi', items: ['Tahapan penelitian', 'Monte Carlo klasik', 'Komponen tren', 'Validasi manual vs aplikasi'], slides: 'S08–S11' },
+  { icon: Layers3, title: 'Perancangan Sistem', items: ['Data penelitian', 'Arsitektur', 'Use case, activity, sequence & class diagram', 'Tampilan aplikasi'], slides: 'S12–S18' },
+  { icon: LineChart, title: 'Hasil & Pengujian', items: ['Proyeksi 2027', 'Evaluasi MAPE', 'Black Box & UAT'], slides: 'S19–S21' },
+  { icon: Lightbulb, title: 'Penutup', items: ['Kesimpulan', 'Saran'], slides: 'S22–S23' },
 ]
 </script>
 

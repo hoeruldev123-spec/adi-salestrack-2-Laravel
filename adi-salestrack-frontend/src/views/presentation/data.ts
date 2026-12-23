@@ -107,16 +107,17 @@ export const palette = {
 /**
  * Pendapatan bulanan (juta Rupiah) Jan 2020 – Sep 2025 = 69 titik data (bulan tanpa transaksi = 0).
  * Dihitung dari database/data/sales_pipeline.json (deal Closed Won / PO Released, tanggal closing).
+ * Nilai 2020–2023 sama persis dengan Tabel 4.12 laporan.
  */
 const monthlyRaw: Record<string, number> = {
   '2020-01': 450, '2020-02': 750, '2020-03': 1100, '2020-04': 750, '2020-05': 400, '2020-06': 1600,
   '2020-07': 275, '2020-08': 825, '2021-01': 850, '2021-02': 225, '2021-03': 272, '2021-04': 1197,
-  '2021-05': 800, '2021-06': 825, '2021-07': 208, '2021-08': 900, '2021-09': 857, '2021-10': 150,
-  '2021-11': 1175, '2021-12': 390, '2022-01': 587, '2022-02': 225, '2022-03': 870, '2022-04': 800,
-  '2022-05': 178, '2022-06': 550, '2022-07': 1197, '2022-08': 158, '2022-09': 1862, '2022-10': 450,
-  '2022-11': 600, '2022-12': 1950, '2023-01': 620, '2023-02': 112, '2023-03': 1200, '2023-04': 570,
-  '2023-05': 1462, '2023-06': 447, '2023-07': 2975, '2023-08': 745, '2023-09': 300, '2023-10': 1012,
-  '2023-11': 450, '2023-12': 237, '2024-01': 1900, '2024-02': 358, '2024-03': 1350, '2024-04': 672,
+  '2021-05': 800, '2021-06': 825, '2021-07': 207.6, '2021-08': 900, '2021-09': 857.4, '2021-10': 150,
+  '2021-11': 1175, '2021-12': 390, '2022-01': 587.4, '2022-02': 225, '2022-03': 870, '2022-04': 800,
+  '2022-05': 177.6, '2022-06': 550, '2022-07': 1197, '2022-08': 157.6, '2022-09': 1862.4, '2022-10': 450,
+  '2022-11': 600, '2022-12': 1950, '2023-01': 620, '2023-02': 112.4, '2023-03': 1200, '2023-04': 570,
+  '2023-05': 1462.4, '2023-06': 447, '2023-07': 2975, '2023-08': 745, '2023-09': 300, '2023-10': 1012.4,
+  '2023-11': 450, '2023-12': 237.4, '2024-01': 1900, '2024-02': 358, '2024-03': 1350, '2024-04': 672,
   '2024-05': 1050, '2024-06': 747, '2024-07': 537, '2024-08': 350, '2024-09': 850, '2024-10': 457,
   '2024-11': 2075, '2024-12': 1775, '2025-01': 1350, '2025-02': 547, '2025-03': 600, '2025-04': 352,
   '2025-05': 1000, '2025-06': 347, '2025-07': 537, '2025-08': 1375, '2025-09': 1187,
@@ -133,3 +134,61 @@ export const monthlyRevenue: { month: string; value: number }[] = (() => {
   }
   return out
 })()
+
+/**
+ * Perhitungan manual Monte Carlo (laporan 4.3.1, Tabel 4.12–4.18):
+ * data latih Jan 2020 – Des 2023 (48 bulan), prediksi 2024. Nilai dalam juta Rupiah.
+ */
+export const manualCalc = {
+  trainFrom: '2020-01',
+  trainTo: '2023-12',
+  /** 12 bilangan acak iterasi ke-1 (Tabel 4.14), sama dengan yang dibangkitkan aplikasi (mt_rand, seed 20282). */
+  r1: [0.1517, 0.9746, 0.9543, 0.0164, 0.7341, 0.5805, 0.7162, 0.676, 0.65, 0.7171, 0.0045, 0.5016],
+  iterations: [
+    { no: 1, classes: '1-7-7-1-3-3-3-3-3-3-1-3', total: 9520 },
+    { no: 2, classes: '1-2-2-4-2-3-1-3-1-2-3-3', total: 6247.5 },
+    { no: 3, classes: '1-3-1-3-2-1-1-3-2-1-7-3', total: 6545 },
+  ],
+  expected: 8330,
+  appMean: 8346.1245,
+  app: { p10: 5950, p50: 8330, p90: 11007.5 },
+  actual2024: 12121.4,
+  ape2024: 31.28,
+  trend: { a: 498.1483, b: 8.5518, iter1: 14505.53, p50: 11611.398123, ape2024: 4.21 },
+}
+
+/** Tabel 4.18: validasi perhitungan manual terhadap keluaran aplikasi. */
+export const manualValidation = [
+  { k: 'Lebar kelas tanpa tren (Rp juta)', manual: '297,50', app: '297,50', note: 'Sama' },
+  { k: 'Total iterasi ke-1 tanpa tren', manual: '9.520,00', app: '9.520,00', note: 'Sama' },
+  { k: 'Total iterasi ke-2 tanpa tren', manual: '6.247,50', app: '6.247,50', note: 'Sama' },
+  { k: 'Total iterasi ke-3 tanpa tren', manual: '6.545,00', app: '6.545,00', note: 'Sama' },
+  { k: 'Total iterasi ke-1 tren', manual: '14.505,53', app: '14.505,53', note: 'Sama' },
+  { k: 'Total iterasi ke-2 tren', manual: '8.979,15', app: '8.979,15', note: 'Sama' },
+  { k: 'Total iterasi ke-3 tren', manual: '9.392,39', app: '9.392,39', note: 'Sama' },
+  { k: 'Garis tren a', manual: '498,15', app: '498,15', note: 'Sama' },
+  { k: 'Garis tren b', manual: '8,55', app: '8,55', note: 'Sama' },
+  { k: 'Nilai harapan 2024 vs rata-rata 10.000 iterasi (tanpa tren)', manual: '8.330,00', app: '8.346,12', note: 'Selisih 0,19%' },
+  { k: 'MAPE tanpa tren', manual: '21,00%', app: '21,00%', note: 'Sama' },
+  { k: 'MAPE dengan tren', manual: '18,72%', app: '18,72%', note: 'Sama' },
+]
+
+/** UAT (Tabel 4.21–4.22): 1 Manager Sales + 5 Sales, skala Likert 1–5. */
+export const uat = {
+  respondents: 6,
+  formula: 'P = (Skor Aktual / Skor Maksimum) × 100%',
+  aspects: [
+    { name: 'Kesesuaian Fungsional', en: 'Functional Suitability', value: 92.0 },
+    { name: 'Kemudahan Penggunaan', en: 'Usability', value: 88.5 },
+    { name: 'Kejelasan Informasi Prediksi', en: 'Clarity of Prediction', value: 87.5 },
+    { name: 'Kemanfaatan Keputusan', en: 'Business Utility', value: 90.0 },
+  ],
+  average: 89.5,
+  scale: [
+    { from: 0, to: 20, label: 'Sangat Buruk' },
+    { from: 21, to: 40, label: 'Buruk' },
+    { from: 41, to: 60, label: 'Cukup' },
+    { from: 61, to: 80, label: 'Baik' },
+    { from: 81, to: 100, label: 'Sangat Baik' },
+  ],
+}

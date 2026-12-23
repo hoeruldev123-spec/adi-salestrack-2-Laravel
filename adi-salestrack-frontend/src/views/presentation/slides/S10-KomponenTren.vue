@@ -9,7 +9,7 @@ Karena itu aplikasi menyediakan opsi komponen tren (tetap Monte Carlo klasik):
 3. Rasio inilah yang dibuat distribusi frekuensi, probabilitas, dan interval bilangan acak.
 4. Saat simulasi, nilai bulan m = T(m) × rasio terpilih.
 
-Garis pada grafik adalah tren yang dihitung langsung dari 69 bulan data. Metode tanpa tren tetap disimpan sebagai pembanding.
+Garis pada grafik adalah tren yang dihitung langsung dari 69 bulan data. Pada contoh perhitungan manual 4.3.1 (data 2020–2023) diperoleh T(t) = 498,15 + 8,55·t juta; iterasi ke-1 varian tren menghasilkan 14.505,53 juta dan P50 aplikasi Rp 11,61 M untuk 2024 (APE 4,21%, jauh lebih dekat dengan realisasi Rp 12,12 M). Metode tanpa tren tetap disimpan sebagai pembanding.
 `
 </script>
 
@@ -87,7 +87,7 @@ const config = computed(() => ({
       <div class="flex flex-col gap-3">
         <div
           v-for="(s, i) in [
-            { k: '1', t: 'Garis tren', f: 'T(t) = a + b·t', d: 'Kuadrat terkecil pada pendapatan bulanan' },
+            { k: '1', t: 'Garis tren', f: 'T(t) = a + b·t', d: 'Kuadrat terkecil. Contoh 4.3.1 (2020–2023): a = 498,15; b = 8,55 juta' },
             { k: '2', t: 'Rasio terhadap tren', f: 'r(t) = pendapatan(t) / T(t)', d: 'Rasio dibuat distribusi frekuensi → probabilitas → interval' },
             { k: '3', t: 'Simulasi', f: 'nilai(m) = T(m) × r̂', d: 'r̂ dipilih dengan bilangan acak, 10.000 iterasi' },
           ]"
