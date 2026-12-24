@@ -95,6 +95,8 @@ class DatabaseSeeder extends Seeder
         $this->command?->info('Importing ' . count(json_decode(file_get_contents(database_path('data/sales_pipeline.json')), true) ?: []) . ' Deals (2020 - 2025, termasuk pipeline open per 30 September 2025) from sales_pipeline.xlsx...');
         $this->seedManualSalesPipeline($users, $principals, $products);
 
+        $this->call(ValidationTargetSeeder::class);
+
         $this->command?->info('Running Monte Carlo Forecast Simulations & Generating Prescriptive Recommendations...');
         $this->seedForecastRuns($users['manager']);
 
