@@ -19,7 +19,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
-const { canDeleteMaster } = usePermissions()
+const { canManageMaster } = usePermissions()
 const { formatRupiah, formatDate } = useFormat()
 
 const page = usePagination((params) => productsApi.list(params))
@@ -149,7 +149,7 @@ onMounted(async () => {
         :loading="page.loading"
         action-label="Tambah Product"
         :show-view="false"
-        :show-delete="canDeleteMaster"
+        :show-delete="canManageMaster"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"

@@ -21,6 +21,8 @@ class ActivityController extends Controller
 
     public function index(Request $request, Opportunity $opportunity)
     {
+        $this->authorize('view', $opportunity);
+
         $activities = $this->activityService->paginate(
             $opportunity,
             $request->only(['type', 'status', 'per_page'])
@@ -55,6 +57,8 @@ class ActivityController extends Controller
 
     public function store(StoreActivityRequest $request, Opportunity $opportunity)
     {
+        $this->authorize('update', $opportunity);
+
         $activity = $this->activityService->create($opportunity, $request->validated(), $request->user());
 
         return ApiResponse::created(

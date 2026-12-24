@@ -55,7 +55,7 @@ src/
 ## Fitur
 
 - Login/Logout dengan Bearer token (localStorage key `adtoken`)
-- Guard route berbasis role (ADMIN, SALES, SALES_MANAGER, MANAGEMENT)
+- Guard route berbasis role (ADMIN, SALES, SALES_MANAGER)
 - Master data CRUD: users, roles, companies, principals, products
 - Opportunity: CRUD + item + activity + log perubahan
 - Sales transaction (sumber actual revenue)

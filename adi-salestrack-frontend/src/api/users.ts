@@ -1,4 +1,4 @@
-import { apiDelete, apiList, apiPost, apiPut } from './http'
+import { apiDelete, apiGet, apiList, apiPost, apiPut } from './http'
 import type { RoleObject } from '@/constants'
 
 export interface User {
@@ -24,6 +24,8 @@ export interface UserExtraFields {
 export const usersApi = {
   list: (params?: Record<string, unknown>) =>
     apiList<User>('/users', { params }),
+  /** Daftar ringkas Sales untuk filter; dapat dibaca Admin dan Manager Sales. */
+  sales: () => apiGet<User[]>('/users/sales'),
   create: (payload: { name: string; email: string; role_id: number; status: string; password: string } & UserExtraFields) =>
     apiPost<User>('/users', payload),
   update: (id: number, payload: { name: string; email: string; role_id?: number; status: string } & UserExtraFields) =>

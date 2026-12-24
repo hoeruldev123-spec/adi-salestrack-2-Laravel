@@ -38,7 +38,7 @@ class AvatarUploadTest extends TestCase
 
     public function test_user_can_upload_and_view_photo(): void
     {
-        $user = $this->actor(Role::MANAGEMENT->value);
+        $user = $this->actor(Role::SALES_MANAGER->value);
 
         $res = $this->actingAs($user, 'sanctum')
             ->post('/api/v1/profile/avatar', [

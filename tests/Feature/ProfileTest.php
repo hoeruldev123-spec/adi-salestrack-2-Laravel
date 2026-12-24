@@ -142,7 +142,6 @@ class ProfileTest extends TestCase
         return [
             'admin' => [Role::ADMIN->value],
             'sales manager' => [Role::SALES_MANAGER->value],
-            'management' => [Role::MANAGEMENT->value],
             'sales' => [Role::SALES->value],
         ];
     }

@@ -14,7 +14,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
-const { canDeleteMaster } = usePermissions()
+const { canManageMaster } = usePermissions()
 const { formatDate } = useFormat()
 
 const page = usePagination((params) => principalsApi.list(params))
@@ -118,7 +118,7 @@ onMounted(() => page.load())
         :loading="page.loading"
         action-label="Tambah Principal"
         :show-view="false"
-        :show-delete="canDeleteMaster"
+        :show-delete="canManageMaster"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"

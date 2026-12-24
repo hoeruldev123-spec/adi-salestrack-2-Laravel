@@ -7,6 +7,8 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\VerifyCaptchaRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\ActivityLogService;
+use App\Services\SystemSettingService;
 use App\Support\ApiResponse;
 use App\Support\CaptchaPass;
 use Illuminate\Http\Request;
@@ -14,6 +16,11 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly SystemSettingService $settingService,
+        private readonly ActivityLogService $activityLog,
+    ) {}
+
     /**
      * Verifikasi reCAPTCHA sebelum halaman login ditampilkan.
      * Menerbitkan tiket berumur pendek yang wajib dikirim ke /auth/login.
@@ -43,10 +50,12 @@ class AuthController extends Controller
         // "Ingat saya": token berlaku lebih lama (default 30 hari vs 12 jam).
         $remember = $request->boolean('remember');
         $expiresAt = $remember
-            ? now()->addDays((int) config('auth.token_lifetime.remember_days', 30))
-            : now()->addHours((int) config('auth.token_lifetime.default_hours', 12));
+            ? now()->addDays((int) $this->settingService->get('remember_days'))
+            : now()->addHours((int) $this->settingService->get('session_hours'));
 
         $token = $user->createToken('api-token-'.$user->id, ['*'], $expiresAt);
+
+        $this->activityLog->record('LOGIN', 'Autentikasi', 'Login ke sistem', user: $user);
 
         return ApiResponse::success([
             'user' => new UserResource($user),
@@ -59,6 +68,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $this->activityLog->record('LOGOUT', 'Autentikasi', 'Logout dari sistem', user: $request->user());
         $request->user()->currentAccessToken()->delete();
 
         return ApiResponse::success(null, 'Logout successful');

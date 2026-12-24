@@ -15,6 +15,18 @@ class SalesReportController extends Controller
 
     public function __construct(private readonly SalesReportService $reportService) {}
 
+    public function index(ReportPeriodRequest $request)
+    {
+        if ($error = $this->restrictToOwnSales($request)) {
+            return $error;
+        }
+
+        return ApiResponse::success(
+            $this->reportService->report($request->filters(), $request->user()),
+            'Sales report retrieved successfully'
+        );
+    }
+
     public function activity(ReportPeriodRequest $request)
     {
         if ($error = $this->restrictToOwnSales($request)) {
@@ -61,7 +73,7 @@ class SalesReportController extends Controller
 
         return new Response($content, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="sales-performance-'.now()->format('Ymd-His').'.csv"',
+            'Content-Disposition' => 'attachment; filename="laporan-penjualan-'.now()->format('Ymd-His').'.csv"',
         ]);
     }
 

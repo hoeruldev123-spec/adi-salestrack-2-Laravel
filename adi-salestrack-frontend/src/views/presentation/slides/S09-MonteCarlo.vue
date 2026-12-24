@@ -3,9 +3,9 @@ export const title = 'Algoritma Monte Carlo'
 export const notes = `
 Ini inti algoritma: Monte Carlo klasik seperti di BAB I dan BAB III. Contohnya sama dengan perhitungan manual di subbab 4.3.1: data dummy 48 bulan (Januari 2020 – Desember 2023) untuk memprediksi pendapatan 2024, karena realisasi 2024 sudah diketahui.
 
-Langkah 1 – Distribusi frekuensi: jangkauan 2.975 − 0 dibagi 10 kelas, sehingga lebar kelas 297,50 juta (Tabel 4.13).
+Langkah 1 – Distribusi frekuensi: jangkauan 2.975 − 0 dibagi 10 kelas, sehingga lebar kelas 297,50 juta (Tabel 4.22).
 Langkah 2 – Probabilitas: frekuensi dibagi 48, lalu dijumlahkan berurutan menjadi probabilitas kumulatif.
-Langkah 3 – Interval bilangan acak: kelas terpilih jika R > batas bawah dan R ≤ batas atas. Tombol "R berikutnya" memakai 12 bilangan acak iterasi ke-1 dari Tabel 4.14 (sama dengan bilangan acak aplikasi), dan totalnya 9.520 juta. Iterasi ke-2 dan ke-3 menghasilkan 6.247,5 dan 6.545 juta (Tabel 4.15).
+Langkah 3 – Interval bilangan acak: kelas terpilih jika R > batas bawah dan R ≤ batas atas. Tombol "R berikutnya" memakai 12 bilangan acak iterasi ke-1 dari Tabel 4.23 (sama dengan bilangan acak aplikasi), dan totalnya 9.520 juta. Iterasi ke-2 dan ke-3 menghasilkan 6.247,5 dan 6.545 juta (Tabel 4.24).
 Langkah 4 – Simulasi: diulang 10.000 kali oleh aplikasi. Hasil aplikasi P10 Rp 5,95 M, P50 Rp 8,33 M, P90 Rp 11,01 M. Nilai harapan manual 8.330 juta, rata-rata aplikasi 8.346 juta (selisih 0,19%). Dibanding realisasi 2024 Rp 12,12 M, APE 31,28%; inilah alasan komponen tren di slide berikutnya.
 
 Histogram di langkah 4 adalah ilustrasi yang dijalankan langsung di browser; angka resmi ada di kartu P10/P50/P90.
@@ -27,7 +27,7 @@ useSlideSteps({
   prev: () => (step.value > 0 ? (step.value--, true) : false),
 })
 
-// ----- Tabel distribusi (data dummy Jan 2020 – Des 2023 = Tabel 4.12/4.13) -----
+// ----- Tabel distribusi (data dummy Jan 2020 – Des 2023 = Tabel 4.21/4.22) -----
 const values = monthlyRevenue.filter((m) => m.month >= mc.trainFrom && m.month <= mc.trainTo).map((m) => m.value)
 const n = values.length
 const K = 10
@@ -204,7 +204,7 @@ watch(step, (i) => {
                 lebar = (maks − min) / 10<br />
                 = ({{ fmt(maxV, 2) }} − {{ fmt(minV, 2) }}) / 10 = <b class="text-primary-700">{{ fmt(width, 2) }} juta</b>
               </div>
-              <p class="rv text-slate-500" style="--d: 2">Setiap kelas diwakili <b>nilai tengahnya</b>. Tabel di kiri = Tabel 4.13 laporan.</p>
+              <p class="rv text-slate-500" style="--d: 2">Setiap kelas diwakili <b>nilai tengahnya</b>. Tabel di kiri = Tabel 4.22 laporan.</p>
             </div>
             <div v-else-if="step === 1" key="s1" class="flex h-full flex-col justify-center gap-3">
               <div class="rv rounded-2xl bg-white p-4 font-mono text-[0.95rem] ring-1 ring-slate-200">
@@ -244,7 +244,7 @@ watch(step, (i) => {
               </div>
               <div class="flex items-center gap-3">
                 <button class="btn-primary" @click="drawOne"><Dice5 class="h-4 w-4" /> {{ draws.length >= 12 ? 'Ulangi' : `R berikutnya (${draws.length + 1}/12)` }}</button>
-                <span class="text-xs text-slate-400">Bilangan acak iterasi ke-1 (Tabel 4.14), sama dengan aplikasi</span>
+                <span class="text-xs text-slate-400">Bilangan acak iterasi ke-1 (Tabel 4.23), sama dengan aplikasi</span>
               </div>
               <div v-if="lastR !== null" class="rounded-2xl bg-amber-50 p-3 text-[0.95rem] ring-1 ring-amber-200">
                 R = <b class="font-mono">{{ fmt(lastR, 4) }}</b> → kelas <b>{{ activeClass + 1 }}</b> → pendapatan bulan = <b>{{ fmt(classes[activeClass]!.mid, 2) }} juta</b>
@@ -257,7 +257,7 @@ watch(step, (i) => {
                 <span v-if="draws.length === 12" class="text-emerald-600"> → iterasi ke-1 (prediksi 2024) selesai</span>
               </p>
               <div v-if="draws.length === 12" class="overflow-hidden rounded-xl bg-white text-[0.75rem] ring-1 ring-slate-200">
-                <p class="bg-slate-50 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-500">Tabel 4.15 · Iterasi ke-1 s.d. ke-3</p>
+                <p class="bg-slate-50 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-500">Tabel 4.24 · Iterasi ke-1 s.d. ke-3</p>
                 <div v-for="it in mc.iterations" :key="it.no" class="flex justify-between border-t border-slate-100 px-3 py-1 tabular-nums">
                   <span class="text-slate-500">#{{ it.no }} <span class="font-mono">{{ it.classes }}</span></span>
                   <b>{{ fmt(it.total, 2) }}</b>

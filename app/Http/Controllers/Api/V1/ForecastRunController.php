@@ -58,7 +58,7 @@ class ForecastRunController extends Controller
     {
         return ApiResponse::success(
             new ForecastRunResource(
-                $forecastRun->load(['createdBy', 'result', 'scenarios', 'principal'])
+                $forecastRun->load(['createdBy', 'result', 'scenarios', 'principal', 'publisher'])
             ),
             'Forecast run retrieved successfully'
         );
@@ -102,6 +102,26 @@ class ForecastRunController extends Controller
         $this->runService->destroy($forecastRun);
 
         return ApiResponse::success(null, 'Forecast run deleted successfully');
+    }
+
+    public function publish(Request $request, ForecastRun $forecastRun)
+    {
+        $this->authorize('publish', $forecastRun);
+
+        return ApiResponse::success(
+            new ForecastRunResource($this->runService->publish($forecastRun, $request->user())->load('publisher')),
+            'Hasil prediksi berhasil dipublikasikan'
+        );
+    }
+
+    public function unpublish(Request $request, ForecastRun $forecastRun)
+    {
+        $this->authorize('publish', $forecastRun);
+
+        return ApiResponse::success(
+            new ForecastRunResource($this->runService->unpublish($forecastRun, $request->user())->load('publisher')),
+            'Publikasi hasil prediksi dibatalkan'
+        );
     }
 
     public function results(ForecastRun $forecastRun)

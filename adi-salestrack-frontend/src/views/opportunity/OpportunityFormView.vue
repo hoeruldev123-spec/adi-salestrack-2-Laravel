@@ -2,17 +2,13 @@
 import NumberInput from '@/components/common/NumberInput.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import DatePicker from '@/components/common/DatePicker.vue'
-import CompanyQuickCreate from '@/components/company/CompanyQuickCreate.vue'
-import { usePermissions } from '@/composables/usePermissions'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { opportunitiesApi, type OpportunityItem } from '@/api/opportunities'
 import { companiesApi, type Company } from '@/api/companies'
-import { usersApi, type User } from '@/api/users'
 import { principalsApi, type Principal } from '@/api/principals'
 import { productsApi, type Product } from '@/api/products'
 import { useUiStore } from '@/stores/ui'
-import { useAuthStore } from '@/stores/auth'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
 import {
@@ -25,10 +21,7 @@ import { Plus, Trash2 } from 'lucide-vue-next'
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
-const auth = useAuthStore()
 const { formatRupiah } = useFormat()
-const { canCreateCompany } = usePermissions()
-const quickCreateOpen = ref(false)
 
 const companyOptions = computed(() =>
   companies.value.map((c) => ({
@@ -38,15 +31,6 @@ const companyOptions = computed(() =>
   })),
 )
 
-function onCompanyCreated(company: Company) {
-  if (!companies.value.some((c) => c.id === company.id)) {
-    companies.value = [company, ...companies.value]
-  }
-  form.company_id = company.id
-  form.client_name = company.name
-  delete fieldErrors.company_id
-}
-
 const isEdit = computed(() => !!route.params.id)
 const opportunityId = computed(() => Number(route.params.id))
 
@@ -55,13 +39,11 @@ const saving = ref(false)
 const fieldErrors = reactive<Record<string, string>>({})
 
 const companies = ref<Company[]>([])
-const users = ref<User[]>([])
 const principals = ref<Principal[]>([])
 const products = ref<Product[]>([])
 
 const form = reactive({
   company_id: null as number | null,
-  sales_id: null as number | null,
   principal_id: null as number | null,
   title: '',
   project_name: '',
@@ -119,7 +101,6 @@ async function loadForEdit() {
     const op = await opportunitiesApi.get(opportunityId.value)
     Object.assign(form, {
       company_id: op.company_id,
-      sales_id: op.sales_id ?? (op as Record<string, unknown>).user_id,
       principal_id: op.principal_id,
       title: op.title || (op as Record<string, unknown>).project_name || '',
       project_name: (op as Record<string, unknown>).project_name || op.title || '',
@@ -160,7 +141,6 @@ async function save() {
       expected_close_date: form.expected_close_date || form.closing_date || null,
       closing_date: form.closing_date || form.expected_close_date || null,
       company_id: form.company_id || null,
-      sales_id: form.sales_id || (auth.isSales ? auth.user?.id : null),
       principal_id: form.principal_id || null,
     }
     if (isEdit.value) {
@@ -172,7 +152,7 @@ async function save() {
     }
     router.push(isEdit.value ? `/opportunities/${opportunityId.value}` : '/opportunities')
   } catch (e) {
-    for (const f of ['title', 'project_name', 'company_id', 'client_name', 'sales_id', 'value', 'stage', 'expected_close_date']) {
+    for (const f of ['title', 'project_name', 'company_id', 'client_name', 'value', 'stage', 'expected_close_date']) {
       const msg = getFieldError(e, f)
       if (msg) fieldErrors[f] = msg
     }
@@ -190,15 +170,6 @@ onMounted(async () => {
     principalsApi.list({ per_page: 100 }).then((r) => (principals.value = r.data)).catch(() => []),
     productsApi.list({ per_page: 100 }).then((r) => (products.value = r.data)).catch(() => []),
   ]
-
-  if (auth.isAdmin || auth.isSalesManager) {
-    promises.push(
-      usersApi.list({ per_page: 100 }).then((r) => (users.value = r.data)).catch(() => [])
-    )
-  } else if (auth.user) {
-    users.value = [auth.user as unknown as User]
-    form.sales_id = auth.user.id
-  }
 
   await Promise.all(promises)
 
@@ -222,31 +193,20 @@ onMounted(async () => {
 
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
-              <div class="mb-1 flex items-center justify-between">
-                <label class="label !mb-0">Company *</label>
-                <button v-if="canCreateCompany" type="button" class="text-xs font-medium text-primary-600 hover:text-primary-700" @click="quickCreateOpen = true">
-                  + Company baru
-                </button>
-              </div>
+              <label class="label">Company *</label>
               <BaseSelect v-model="form.company_id" :options="companyOptions" placeholder="Pilih company" :invalid="!!fieldErrors.company_id" @change="onCompanyChange" />
               <p v-if="fieldErrors.company_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.company_id }}</p>
+              <p v-else class="mt-1 text-xs text-slate-500">Pelanggan baru ditambahkan oleh Admin di Master Data.</p>
             </div>
-            <div>
-              <label class="label">Sales Owner *</label>
-              <BaseSelect v-model="form.sales_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" placeholder="Pilih sales" :invalid="!!fieldErrors.sales_id" />
-              <p v-if="fieldErrors.sales_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.sales_id }}</p>
-            </div>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="label">Principal</label>
               <BaseSelect v-model="form.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" placeholder="Pilih principal" />
             </div>
-            <div>
-              <label class="label">Sumber</label>
-              <BaseSelect v-model="form.source" :options="OPPORTUNITY_SOURCES" />
-            </div>
+          </div>
+
+          <div>
+            <label class="label">Sumber</label>
+            <BaseSelect v-model="form.source" :options="OPPORTUNITY_SOURCES" />
           </div>
 
           <div>
@@ -354,11 +314,5 @@ onMounted(async () => {
       </form>
     </div>
 
-    <CompanyQuickCreate
-      :open="quickCreateOpen"
-      @close="quickCreateOpen = false"
-      @created="onCompanyCreated"
-      @selected="onCompanyCreated"
-    />
   </div>
 </template>

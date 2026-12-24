@@ -13,6 +13,6 @@ Kontrol: → / Spasi / PgDn maju (tab di dalam slide dilalui dulu), ← / PgUp m
 Shift+panah langsung pindah slide, Home/End, angka + Enter lompat, F layar penuh,
 N catatan pembicara + timer (T reset), O daftar slide, ? bantuan.
 
-Diagram UML (S13–S16) digambar ulang dari file draw.io laporan menjadi data di `diagrams/*.ts`
+Diagram UML (S14–S17) digambar ulang dari file draw.io laporan menjadi data di `diagrams/*.ts`
 (dibuat dengan skrip konversi; jangan diedit manual). Tombol + / − atau Ctrl+scroll untuk zoom, drag untuk geser.
 Logo teknologi di S07 ada di `brandIcons.ts` (Simple Icons, CC0).

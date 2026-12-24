@@ -176,4 +176,36 @@ class OpportunityTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data');
     }
+
+    public function test_manager_can_only_view_and_admin_has_no_access(): void
+    {
+        $opportunity = Opportunity::factory()->create(['user_id' => $this->user(Role::SALES->value)->id]);
+        $payload = $this->payload($this->user());
+
+        $this->actingAs($this->user(Role::SALES_MANAGER->value), 'sanctum');
+        $this->getJson("/api/v1/opportunities/{$opportunity->id}")->assertOk();
+        $this->getJson('/api/v1/activities')->assertOk();
+        $this->postJson('/api/v1/opportunities', $payload)->assertForbidden();
+        $this->putJson("/api/v1/opportunities/{$opportunity->id}", ['title' => 'X'])->assertForbidden();
+        $this->deleteJson("/api/v1/opportunities/{$opportunity->id}")->assertForbidden();
+        $this->postJson("/api/v1/opportunities/{$opportunity->id}/activities", ['type' => 'CALL', 'subject' => 'X'])->assertForbidden();
+
+        $this->actingAs($this->user(Role::ADMIN->value), 'sanctum');
+        $this->getJson('/api/v1/opportunities')->assertForbidden();
+        $this->getJson('/api/v1/activities')->assertForbidden();
+        $this->postJson('/api/v1/opportunities', $payload)->assertForbidden();
+    }
+
+    public function test_sales_cannot_register_new_company_through_opportunity(): void
+    {
+        $payload = $this->payload($this->user());
+        unset($payload['company_id']);
+        $companies = Company::count();
+        $this->actingAs($this->user(Role::SALES->value), 'sanctum');
+
+        $this->postJson('/api/v1/opportunities', ['client_name' => 'PT Belum Ada'] + $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['client_name'], 'errors');
+        $this->assertSame($companies, Company::count());
+    }
 }

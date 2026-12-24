@@ -3,8 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
-use App\Models\Opportunity;
-use App\Models\OpportunityLog;
+use App\Models\UserActivityLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesActors;
 use Tests\TestCase;
@@ -13,116 +12,64 @@ class ActivityLogTest extends TestCase
 {
     use CreatesActors, RefreshDatabase;
 
-    public function test_activity_logs_require_manager_level_role(): void
-    {
-        $sales = $this->actor(Role::SALES->value);
-
-        $this->actingAs($sales, 'sanctum')
-            ->getJson('/api/v1/activity-logs')
-            ->assertForbidden();
-    }
-
-    public function test_activity_logs_require_authentication(): void
+    public function test_only_admin_can_view_activity_logs(): void
     {
         $this->getJson('/api/v1/activity-logs')->assertUnauthorized();
-    }
 
-    public function test_manager_sees_paginated_logs_newest_first(): void
-    {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $sales = $this->actor(Role::SALES->value);
+        $admin = $this->actor(Role::ADMIN->value);
+        $others = [$this->actor(Role::SALES->value), $this->actor(Role::SALES_MANAGER->value)];
 
-        $opportunity = Opportunity::factory()->create(['user_id' => $sales->id]);
+        foreach ($others as $user) {
+            $this->actingAs($user, 'sanctum')
+                ->getJson('/api/v1/activity-logs')
+                ->assertForbidden();
+        }
 
-        OpportunityLog::forceCreate([
-            'opportunity_id' => $opportunity->id,
-            'user_id' => $sales->id,
-            'description' => 'Opportunity created',
-            'created_at' => now()->subDay(),
-        ]);
-        OpportunityLog::forceCreate([
-            'opportunity_id' => $opportunity->id,
-            'user_id' => $sales->id,
-            'field_name' => 'status',
-            'old_value' => 'OPEN',
-            'new_value' => 'WON',
-            'created_at' => now(),
-        ]);
-
-        $this->actingAs($manager, 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->getJson('/api/v1/activity-logs')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
-            ->assertJsonStructure([
-                'data' => [['id', 'user', 'opportunity', 'field_name', 'description', 'created_at']],
-                'meta' => ['current_page', 'per_page', 'total', 'last_page'],
-            ])
-            ->assertJsonPath('data.0.field_name', 'status')
-            ->assertJsonPath('data.1.description', 'Opportunity created')
-            ->assertJsonPath('meta.total', 2);
+            ->assertJsonPath('meta.total', 0);
     }
 
-    public function test_activity_logs_are_paginated(): void
+    public function test_login_and_logout_are_recorded(): void
     {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
         $sales = $this->actor(Role::SALES->value);
-        $opportunity = Opportunity::factory()->create(['user_id' => $sales->id]);
+        $sales->update(['password' => 'password123']);
 
-        foreach (range(1, 3) as $index) {
-            OpportunityLog::forceCreate([
-                'opportunity_id' => $opportunity->id,
-                'user_id' => $sales->id,
-                'field_name' => 'title',
-                'created_at' => now()->subMinutes($index),
-            ]);
-        }
-
-        $this->actingAs($manager, 'sanctum')
-            ->getJson('/api/v1/activity-logs?per_page=2')
+        $token = $this->postJson('/api/v1/auth/login', ['email' => $sales->email, 'password' => 'password123'])
             ->assertOk()
-            ->assertJsonCount(2, 'data')
-            ->assertJsonPath('meta.per_page', 2)
-            ->assertJsonPath('meta.total', 3)
-            ->assertJsonPath('meta.last_page', 2);
+            ->json('data.token');
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();
+
+        $this->assertSame(['LOGIN', 'LOGOUT'], UserActivityLog::orderBy('id')->pluck('action')->all());
+        $this->assertSame([$sales->id, $sales->id], UserActivityLog::pluck('user_id')->all());
     }
 
-    public function test_activity_logs_can_filter_by_user(): void
+    public function test_master_data_changes_are_recorded_and_filterable(): void
     {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $first = $this->actor(Role::SALES->value);
-        $second = $this->actor(Role::SALES->value);
-
-        $firstOpportunity = Opportunity::factory()->create(['user_id' => $first->id]);
-        $secondOpportunity = Opportunity::factory()->create(['user_id' => $second->id]);
-
-        OpportunityLog::create([
-            'opportunity_id' => $firstOpportunity->id,
-            'user_id' => $first->id,
-            'description' => 'Opportunity created',
-        ]);
-        OpportunityLog::create([
-            'opportunity_id' => $secondOpportunity->id,
-            'user_id' => $second->id,
-            'description' => 'Opportunity created',
-        ]);
-
-        $this->actingAs($manager, 'sanctum')
-            ->getJson("/api/v1/activity-logs?user_id={$first->id}")
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.user.id', $first->id);
-    }
-
-    public function test_bod_and_admin_can_access_activity_logs(): void
-    {
-        $bod = $this->actor(Role::MANAGEMENT->value);
         $admin = $this->actor(Role::ADMIN->value);
+        $this->actingAs($admin, 'sanctum');
 
-        foreach ([$bod, $admin] as $actor) {
-            $this->actingAs($actor, 'sanctum')
-                ->getJson('/api/v1/activity-logs')
-                ->assertOk();
-        }
+        $id = $this->postJson('/api/v1/companies', ['name' => 'PT Baru'])->assertCreated()->json('data.id');
+        $this->putJson("/api/v1/companies/{$id}", ['phone' => '0811'])->assertOk();
+        $this->postJson('/api/v1/principals', ['name' => 'Principal Baru'])->assertCreated();
+
+        $this->getJson('/api/v1/activity-logs')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('data.0.module', 'Principal')
+            ->assertJsonPath('data.0.user.id', $admin->id)
+            ->assertJsonPath('data.0.user.role', 'ADMIN');
+
+        $this->getJson('/api/v1/activity-logs?module=Pelanggan&per_page=1')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('data.0.description', 'Mengubah pelanggan: PT Baru');
+
+        $this->getJson('/api/v1/activity-logs?user_id='.($admin->id + 1))->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/activity-logs?to='.now()->subDay()->toDateString())->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/activity-logs/modules')->assertJsonPath('data', ['Pelanggan', 'Principal']);
     }
 
     public function test_active_sales_users_endpoint(): void

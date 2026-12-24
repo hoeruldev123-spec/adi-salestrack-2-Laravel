@@ -5,7 +5,7 @@ ADI SalesTrack memakai arsitektur client–server tiga lapis yang dihubungkan RE
 
 Client tier: SPA Vue 3 + Vite + Tailwind CSS. Ada Vue Router dengan route guard per role, Pinia untuk state, Axios yang menyisipkan token, dan Chart.js untuk grafik.
 
-Application tier: Laravel 13 (PHP 8.5) sebagai REST API. Alurnya routes → middleware auth:sanctum dan cek role (RBAC) → controller → service layer. Logika prediksi ada di service: StageProbabilityService, HistoricalForecastService, MonteCarloService (10.000 iterasi, P10/P50/P90), RecommendationService, dan ForecastEvaluationService (MAPE). Simulasi dijalankan asinkron lewat job queue Redis.
+Application tier: Laravel 13 (PHP 8.5) sebagai REST API. Alurnya routes → middleware auth:sanctum dan cek role (RBAC) → controller → service layer. Logika prediksi ada di service: StageProbabilityService, HistoricalForecastService, MonteCarloService (10.000 iterasi, P10/P50/P90), RecommendationService, dan ForecastEvaluationService (MAPE). Simulasi dijalankan asinkron lewat antrean Laravel yang disimpan di tabel jobs MySQL. Di Hostinger, cron setiap menit menjalankan queue worker untuk memproses antrean itu.
 
 Data tier: MySQL ternormalisasi (3NF).
 
@@ -33,7 +33,7 @@ const services = ['StageProbabilityService', 'HistoricalForecastService', 'Monte
           </div>
         </div>
         <div class="mt-4 space-y-2 text-sm">
-          <div v-for="(c, i) in ['Vite + Tailwind CSS', 'Views: Dashboard, Opportunity, Transaksi, Forecast', 'Vue Router + guard per role', 'Pinia (state)', 'Axios http.ts (token, 401/403/422)', 'Chart.js']" :key="c" class="rv rounded-lg bg-slate-50 px-3 py-1.5 text-slate-700 ring-1 ring-slate-100" :style="{ '--d': i + 2 }">{{ c }}</div>
+          <div v-for="(c, i) in ['Vite + Tailwind CSS', 'Views: Dashboard, Transaksi, Validasi, Forecast', 'Vue Router + guard per role', 'Pinia (state)', 'Axios http.ts (token, 401/403/422)', 'Chart.js']" :key="c" class="rv rounded-lg bg-slate-50 px-3 py-1.5 text-slate-700 ring-1 ring-slate-100" :style="{ '--d': i + 2 }">{{ c }}</div>
         </div>
         <p class="mt-auto flex items-center gap-1.5 pt-3 text-xs text-slate-400"><Globe class="h-3.5 w-3.5" /> Browser</p>
       </div>
@@ -73,7 +73,7 @@ const services = ['StageProbabilityService', 'HistoricalForecastService', 'Monte
         </div>
         <div class="mt-auto flex gap-2 pt-3 text-[0.72rem] text-slate-400">
           <span class="rounded bg-white/5 px-2 py-0.5">Eloquent ORM</span>
-          <span class="rounded bg-white/5 px-2 py-0.5">Job queue (Redis)</span>
+          <span class="rounded bg-white/5 px-2 py-0.5">Job queue (tabel jobs MySQL + cron)</span>
         </div>
       </div>
 
@@ -93,7 +93,7 @@ const services = ['StageProbabilityService', 'HistoricalForecastService', 'Monte
           </div>
         </div>
         <div class="mt-4 space-y-1.5 text-sm text-slate-600">
-          <p v-for="t in ['users & roles', 'master data', 'opportunities', 'sales_transactions', 'forecast_runs', 'forecast_results', 'forecast_simulations']" :key="t" class="font-mono text-[0.8rem]">▸ {{ t }}</p>
+          <p v-for="t in ['users & roles', 'master data', 'opportunities', 'sales_transactions', 'sales_targets', 'forecast_runs', 'forecast_results', 'user_activity_logs']" :key="t" class="font-mono text-[0.8rem]">▸ {{ t }}</p>
         </div>
         <p class="mt-auto pt-3 text-xs text-slate-400">Deploy: salestrack.digitalpresisi.com</p>
       </div>

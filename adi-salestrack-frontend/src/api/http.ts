@@ -24,6 +24,12 @@ export interface ApiResponse<T = unknown> {
   meta?: ApiMeta
 }
 
+const GENERIC_FORBIDDEN = [
+  'Forbidden',
+  'This action is unauthorized.',
+  'You do not have permission to access this resource',
+]
+
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
   timeout: 30000,
@@ -52,7 +58,11 @@ http.interceptors.response.use(
       }
     } else if (!isSilent) {
       if (status === 403) {
-        ui.notify('error', 'Anda tidak memiliki izin untuk melakukan aksi ini')
+        // Penolakan dengan alasan khusus (mis. transaksi sudah divalidasi) ditampilkan oleh halaman pemanggil.
+        const data = error.response?.data
+        if (!data?.message || GENERIC_FORBIDDEN.includes(data.message)) {
+          ui.notify('error', 'Anda tidak memiliki izin untuk melakukan aksi ini')
+        }
       } else if (status === 429) {
         ui.notify('error', 'Terlalu banyak permintaan. Silakan coba lagi nanti')
       } else if (status && status >= 500) {

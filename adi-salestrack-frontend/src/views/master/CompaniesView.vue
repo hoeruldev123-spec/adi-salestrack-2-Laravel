@@ -2,7 +2,6 @@
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { companiesApi, type Company } from '@/api/companies'
 import { usePagination } from '@/composables/usePagination'
-import { usePermissions } from '@/composables/usePermissions'
 import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
@@ -18,7 +17,6 @@ import { BadgeCheck } from 'lucide-vue-next'
 
 const ui = useUiStore()
 const { formatDate } = useFormat()
-const { isSales, canCreateCompany, canVerifyCompany } = usePermissions()
 
 const filters = reactive({ verification_status: '' })
 const page = usePagination((params) =>
@@ -55,7 +53,7 @@ const columns = computed<ColumnDef[]>(() => [
     render: (r) => {
       const badge = h(BaseBadge, { value: r.verification_status as string, size: 'xs' }, () => r.verification_label as string)
       const can = r.can as Company['can']
-      if (!canVerifyCompany.value || !can?.verify) return badge
+      if (!can?.verify) return badge
       return h('div', { class: 'flex items-center gap-2' }, [
         badge,
         h(
@@ -110,19 +108,12 @@ async function save() {
   resetErrors()
   try {
     const payload: Record<string, unknown> = { ...form, npwp: form.npwp.trim() || null }
-    // Status aktif/nonaktif hanya diatur Sales Manager / Admin.
-    if (isSales.value) delete payload.status
     if (editing.value) {
       await companiesApi.update(editing.value.id, payload as Partial<Company>)
       ui.celebrate('update', 'Company berhasil diperbarui')
     } else {
-      const created = await companiesApi.create(payload as Partial<Company>)
-      ui.celebrate(
-        'create',
-        created.verification_status === 'UNVERIFIED'
-          ? 'Company ditambahkan sebagai prospek. Menunggu verifikasi Sales Manager.'
-          : 'Company berhasil dibuat',
-      )
+      await companiesApi.create(payload as Partial<Company>)
+      ui.celebrate('create', 'Company berhasil dibuat')
     }
     modalOpen.value = false
     page.load()
@@ -139,7 +130,7 @@ async function save() {
 
 async function verify(row: Record<string, unknown>) {
   const ok = await ui.askConfirmation({
-    message: `Verifikasi company "${row.name}"? Setelah diverifikasi, sales pembuatnya tidak bisa mengubahnya lagi.`,
+    message: `Verifikasi company "${row.name}"?`,
     title: 'Verifikasi Company',
     confirmLabel: 'Verifikasi',
     danger: false,
@@ -177,20 +168,15 @@ onMounted(() => page.load())
         <SearchInput v-model="page.search" class="w-full max-w-xs" placeholder="Cari nama, NPWP, industri..." @search="page.load()" />
         <BaseSelect v-model="filters.verification_status" :options="COMPANY_VERIFICATION_OPTIONS" all-label="Semua verifikasi" all-value="" width="w-56" />
       </div>
-      <button v-if="canCreateCompany" class="btn-primary" @click="openCreate">+ Tambah Company</button>
+      <button class="btn-primary" @click="openCreate">+ Tambah Company</button>
     </div>
-
-    <p v-if="isSales" class="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-      Company yang Anda tambahkan berstatus prospek sampai diverifikasi Sales Manager. Anda hanya dapat mengubah company
-      buatan sendiri yang belum diverifikasi.
-    </p>
 
     <div class="card overflow-hidden">
       <CrudTable
         :columns="columns"
         :rows="page.items as unknown[]"
         :loading="page.loading"
-        :action-label="canCreateCompany ? 'Tambah Company' : ''"
+        action-label="Tambah Company"
         :show-view="false"
         :row-can-edit="rowCanEdit"
         :row-can-delete="rowCanDelete"
@@ -240,7 +226,7 @@ onMounted(() => page.load())
           <label class="label">Alamat</label>
           <textarea v-model="form.address" class="input" rows="2" placeholder="Alamat lengkap" />
         </div>
-        <div v-if="!isSales">
+        <div>
           <label class="label">Status</label>
           <BaseSelect v-model="form.status" :options="ENTITY_STATUSES" />
         </div>

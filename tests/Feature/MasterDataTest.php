@@ -43,13 +43,6 @@ class MasterDataTest extends TestCase
             ->assertJsonPath('data.name', 'PT Maju Jaya');
     }
 
-    public function test_management_cannot_create_company(): void
-    {
-        $this->actingAs($this->user(Role::MANAGEMENT->value), 'sanctum')
-            ->postJson('/api/v1/companies', ['name' => 'Test'])
-            ->assertForbidden();
-    }
-
     public function test_sales_can_view_companies(): void
     {
         Company::factory()->create();
@@ -111,6 +104,6 @@ class MasterDataTest extends TestCase
         $this->actingAs($this->user(), 'sanctum')
             ->getJson('/api/v1/roles')
             ->assertOk()
-            ->assertJsonCount(4, 'data');
+            ->assertJsonCount(3, 'data');
     }
 }

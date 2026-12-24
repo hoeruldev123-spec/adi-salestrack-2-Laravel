@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Enums\EntityStatus;
-use App\Enums\Role;
 use App\Models\Company;
 use App\Support\DuplicateCompanyCheck;
 use Illuminate\Foundation\Http\FormRequest;
@@ -26,8 +25,6 @@ class UpdateCompanyRequest extends FormRequest
 
     public function rules(): array
     {
-        $isSales = $this->user()?->role?->name === Role::SALES->value;
-
         return [
             'name' => ['sometimes', 'string', 'max:255'],
             'npwp' => ['nullable', 'string', 'regex:/^\d{15,16}$/'],
@@ -35,7 +32,7 @@ class UpdateCompanyRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string'],
-            'status' => $isSales ? ['prohibited'] : ['sometimes', Rule::in(EntityStatus::values())],
+            'status' => ['sometimes', Rule::in(EntityStatus::values())],
         ];
     }
 
@@ -43,7 +40,6 @@ class UpdateCompanyRequest extends FormRequest
     {
         return [
             'npwp.regex' => 'NPWP harus 15 atau 16 digit.',
-            'status.prohibited' => 'Sales tidak dapat mengatur status company.',
         ];
     }
 

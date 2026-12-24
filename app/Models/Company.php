@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LogsUserActivity;
 use App\Enums\CompanyVerification;
 use App\Enums\Role;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,7 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Company extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsUserActivity;
+
+    protected string $activityModule = 'Pelanggan';
 
     /**
      * Bentuk badan usaha yang diabaikan saat membandingkan nama, sehingga
@@ -99,14 +102,19 @@ class Company extends Model
             ->get();
     }
 
+    public static function findByName(string $name): ?self
+    {
+        return self::query()->where('normalized_name', self::normalizeName($name))->first();
+    }
+
     /**
      * Dipakai saat Opportunity hanya mengirim client_name: pakai company yang
      * sudah ada (cek nama ternormalisasi), kalau tidak ada buat company baru.
-     * Company yang dibuat oleh SALES berstatus belum diverifikasi.
+     * Company yang bukan dibuat Admin berstatus belum diverifikasi.
      */
     public static function resolveByName(string $name, ?User $actor = null): self
     {
-        $existing = self::query()->where('normalized_name', self::normalizeName($name))->first();
+        $existing = self::findByName($name);
         if ($existing) {
             return $existing;
         }
@@ -124,7 +132,7 @@ class Company extends Model
     {
         $roleName = $actor?->role?->name;
         $trusted = $actor === null
-            || in_array($roleName, [Role::ADMIN->value, Role::SALES_MANAGER->value], true);
+            || $roleName === Role::ADMIN->value;
 
         return [
             'created_by' => $actor?->id,

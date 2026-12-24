@@ -25,12 +25,4 @@ class DashboardController extends Controller
             'Manager dashboard retrieved successfully'
         );
     }
-
-    public function bod()
-    {
-        return ApiResponse::success(
-            $this->dashboardService->bod(),
-            'BOD dashboard retrieved successfully'
-        );
-    }
 }

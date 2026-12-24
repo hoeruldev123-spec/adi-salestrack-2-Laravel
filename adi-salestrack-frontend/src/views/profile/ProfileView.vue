@@ -7,6 +7,7 @@ import { useAuthStore, type AuthUser } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
+import { ROLE_LABELS } from '@/constants'
 import { GENDER_OPTIONS, avatarOptions, avatarSrc, genderLabel, resolveAvatarFile } from '@/utils/avatar'
 import { ACCEPTED_IMAGE_TYPES, MAX_SOURCE_MB, squareResize } from '@/utils/imageResize'
 import BaseSelect from '@/components/common/BaseSelect.vue'
@@ -45,13 +46,7 @@ const form = reactive({
 
 const pw = reactive({ current_password: '', password: '', password_confirmation: '' })
 
-const ROLE_LABEL: Record<string, string> = {
-  ADMIN: 'Administrator',
-  SALES: 'Sales',
-  SALES_MANAGER: 'Sales Manager',
-  MANAGEMENT: 'Management',
-}
-const roleLabel = computed(() => ROLE_LABEL[auth.roleName] ?? auth.roleName)
+const roleLabel = computed(() => ROLE_LABELS[auth.roleName] ?? auth.roleName)
 const isSales = computed(() => auth.roleName === 'SALES')
 
 // Pratinjau memakai isian form (gender/foto) supaya perubahan langsung terlihat.

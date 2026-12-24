@@ -1,5 +1,24 @@
 import { apiDelete, apiGet, apiList, apiPost, apiPut } from './http'
 
+export type ValidationStatus = 'PENDING' | 'VALIDATED' | 'REJECTED'
+
+interface ValidationInfo {
+  validation_status: ValidationStatus
+  validation_label: string
+  validation_note?: string | null
+  validated_at?: string | null
+  validator?: { id: number; name: string } | null
+  import_id?: number | null
+}
+
+export interface TransactionPayload {
+  opportunity_id: number | null
+  company_id: number | null
+  transaction_date: string
+  status: string
+  items: Array<{ product_id: number | null; quantity: number; unit_price: number }>
+}
+
 export interface TransactionItem {
   id?: number
   product_id: number | null
@@ -7,11 +26,10 @@ export interface TransactionItem {
   name?: string
   quantity: number
   unit_price: number
-  discount: number
   subtotal: number
 }
 
-export interface SalesTransaction {
+export interface SalesTransaction extends ValidationInfo {
   id: number
   opportunity_id: number | null
   opportunity?: { id: number; title: string; principal?: { id: number; name: string } | null } | null
@@ -26,7 +44,7 @@ export interface SalesTransaction {
   created_at?: string
 }
 
-interface RawTransaction {
+interface RawTransaction extends ValidationInfo {
   id: number
   transaction_number?: string | null
   opportunity?: { id: number; title: string; principal?: { id: number; name: string } | null } | null
@@ -60,6 +78,12 @@ function mapTransaction(raw: RawTransaction): SalesTransaction {
     transaction_date: raw.transaction_date,
     status: raw.status,
     total_amount: raw.total_amount,
+    validation_status: raw.validation_status,
+    validation_label: raw.validation_label,
+    validation_note: raw.validation_note,
+    validated_at: raw.validated_at,
+    validator: raw.validator,
+    import_id: raw.import_id,
     created_at: raw.created_at,
   }
 }
@@ -71,7 +95,6 @@ function mapItem(raw: RawTransactionItem): TransactionItem {
     product: raw.product,
     quantity: raw.quantity,
     unit_price: raw.unit_price,
-    discount: 0,
     subtotal: raw.subtotal,
   }
 }
@@ -85,36 +108,13 @@ export const transactionsApi = {
     const raw = await apiGet<RawTransaction>(`/transactions/${id}`)
     return mapTransaction(raw)
   },
-  create: async (payload: Partial<SalesTransaction>) => {
-    const items = (payload.items ?? []).map((i) => ({
-      product_id: i.product_id,
-      quantity: i.quantity,
-      unit_price: i.unit_price,
-    }))
-    const body: Record<string, unknown> = {
-      opportunity_id: payload.opportunity_id ?? null,
-      transaction_date: payload.transaction_date ?? null,
-      status: payload.status,
-      items,
-    }
-    if (payload.opportunity_id) {
-      try {
-        const { opportunitiesApi } = await import('./opportunities')
-        const opp = await opportunitiesApi.get(payload.opportunity_id)
-        body.company_id = opp.company_id
-      } catch {
-        body.company_id = null
-      }
-    } else {
-      body.company_id = null
-    }
-    const raw = await apiPost<RawTransaction>('/transactions', body)
-    return mapTransaction(raw)
-  },
-  update: (id: number, payload: Partial<SalesTransaction>) =>
-    apiPut<SalesTransaction>(`/transactions/${id}`, payload).then((r) =>
-      mapTransaction(r as unknown as RawTransaction),
-    ),
+  create: (payload: TransactionPayload) =>
+    apiPost<RawTransaction>('/transactions', payload).then(mapTransaction),
+  update: (id: number, payload: TransactionPayload) =>
+    apiPut<RawTransaction>(`/transactions/${id}`, payload).then(mapTransaction),
+  /** Keputusan Manager Sales; dapat dipakai untuk satu atau banyak transaksi. */
+  validate: (payload: { ids: number[]; decision: 'VALIDATED' | 'REJECTED'; reason?: string }) =>
+    apiPost('/transactions/validate', payload),
   remove: (id: number) => apiDelete(`/transactions/${id}`),
   items: async (id: number) => {
     const res = await apiGet<RawTransactionItem[]>(`/transactions/${id}/items`)

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LogsUserActivity;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'description', 'website', 'status', 'is_active'])]
 class MasterPrincipal extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsUserActivity;
+
+    protected string $activityModule = 'Principal';
 
     protected $table = 'principals';
 

@@ -105,44 +105,12 @@ class DashboardTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_bod_dashboard_returns_executive_summary(): void
-    {
-        $bod = $this->actor(Role::MANAGEMENT->value);
-        $sales = $this->actor(Role::SALES->value);
-
-        Opportunity::factory()->won()->count(2)->create(['user_id' => $sales->id, 'value' => 750_000]);
-        Opportunity::factory()->create(['user_id' => $sales->id, 'value' => 250_000]);
-
-        $this->actingAs($bod, 'sanctum')
-            ->getJson('/api/v1/dashboard/bod')
-            ->assertOk()
-            ->assertJsonPath('data.summary.total_revenue', 1_500_000)
-            ->assertJsonPath('data.summary.total_pipeline', 250_000)
-            ->assertJsonPath('data.summary.active_sales_count', 1)
-            ->assertJsonCount(12, 'data.revenue_trend')
-            ->assertJsonCount(6, 'data.forecast_6_months')
-            ->assertJsonCount(1, 'data.top_sales');
-    }
-
-    public function test_bod_dashboard_is_forbidden_for_sales(): void
-    {
-        $sales = $this->actor(Role::SALES->value);
-
-        $this->actingAs($sales, 'sanctum')
-            ->getJson('/api/v1/dashboard/bod')
-            ->assertForbidden();
-    }
-
-    public function test_admin_can_access_management_dashboards(): void
+    public function test_admin_can_access_manager_dashboard(): void
     {
         $admin = $this->actor(Role::ADMIN->value);
 
         $this->actingAs($admin, 'sanctum')
             ->getJson('/api/v1/dashboard/manager')
-            ->assertOk();
-
-        $this->actingAs($admin, 'sanctum')
-            ->getJson('/api/v1/dashboard/bod')
             ->assertOk();
     }
 
@@ -150,6 +118,5 @@ class DashboardTest extends TestCase
     {
         $this->getJson('/api/v1/dashboard/sales')->assertUnauthorized();
         $this->getJson('/api/v1/dashboard/manager')->assertUnauthorized();
-        $this->getJson('/api/v1/dashboard/bod')->assertUnauthorized();
     }
 }

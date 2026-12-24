@@ -5,7 +5,7 @@ Untuk menjawab RM-03, akurasi diuji dengan backtest tahunan: pendapatan tiap tah
 
 Rumus MAPE = (1/n) × Σ |At − Ft| / At × 100%. Akurasi = 100% − MAPE.
 
-Hasil (Tabel 4.20):
+Hasil (Tabel 4.29):
 - Tanpa tren: MAPE 21,00% (akurasi 79,00%) → kategori cukup.
 - Dengan tren: MAPE 18,72% (akurasi 81,28%) → kategori baik.
 
@@ -25,7 +25,7 @@ import { backtest, mape, mapeScale, palette, pct } from '../data'
 const tabs = [
   { key: 'hasil', label: 'Hasil MAPE' },
   { key: 'backtest', label: 'Backtest per Tahun' },
-  { key: 'tabel', label: 'Tabel 4.20' },
+  { key: 'tabel', label: 'Tabel 4.29' },
 ]
 
 const backtestConfig = computed(() => ({

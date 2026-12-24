@@ -20,7 +20,7 @@ import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
 const { formatRupiah, formatDate } = useFormat()
-const { canManageMaster, canDeleteMaster } = usePermissions()
+const { canManageMaster } = usePermissions()
 
 const page = usePagination((params) => priceListsApi.list(params))
 const products = ref<Product[]>([])
@@ -154,7 +154,7 @@ onMounted(async () => {
         action-label="Tambah Price List"
         :show-view="false"
         :show-edit="canManageMaster"
-        :show-delete="canDeleteMaster"
+        :show-delete="canManageMaster"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"

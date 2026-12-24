@@ -22,6 +22,8 @@ const props = withDefaults(
 
 const index = ref(0)
 const direction = ref<'fwd' | 'back'>('fwd')
+/** daftar sangat panjang (18 use case): baris dipadatkan agar tetap satu kolom */
+const compact = computed(() => props.dense && props.tabs.length > 12)
 const current = computed(() => props.tabs[index.value])
 
 function select(i: number) {
@@ -49,7 +51,7 @@ useSlideSteps({
     <div
       class="pt-list flex shrink-0 gap-1.5 rounded-2xl p-1.5"
       :class="[
-        vertical ? (dense ? 'flex-row flex-wrap md:w-[15rem] md:flex-col md:gap-1' : 'flex-row flex-wrap md:w-[17rem] md:flex-col') : 'flex-wrap self-start',
+        vertical ? (dense ? ['flex-row flex-wrap md:w-[15rem] md:flex-col', compact ? 'md:flex-nowrap md:justify-between md:gap-0' : 'md:gap-1'] : 'flex-row flex-wrap md:w-[17rem] md:flex-col') : 'flex-wrap self-start',
         dark ? 'bg-white/5 ring-1 ring-white/10' : 'bg-white/80 shadow-sm ring-1 ring-slate-200 backdrop-blur',
       ]"
       role="tablist"
@@ -62,7 +64,7 @@ useSlideSteps({
         :aria-selected="i === index"
         class="pt-tab group relative flex items-center gap-2 rounded-xl text-left font-medium transition-all duration-300"
         :class="[
-          dense ? 'px-2.5 py-1.5 text-[0.85rem] leading-tight' : 'px-3.5 py-2 text-[0.95rem]',
+          compact ? 'px-2.5 py-0.5 text-[0.8rem] leading-tight' : dense ? 'px-2.5 py-1.5 text-[0.85rem] leading-tight' : 'px-3.5 py-2 text-[0.95rem]',
           i === index
             ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30'
             : dark
@@ -72,8 +74,8 @@ useSlideSteps({
         @click="select(i)"
       >
         <span
-          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold transition-colors"
-          :class="i === index ? 'bg-white/20' : dark ? 'bg-white/10' : 'bg-slate-100 text-slate-500 group-hover:bg-primary-100 group-hover:text-primary-700'"
+          class="flex shrink-0 items-center justify-center rounded-lg text-xs font-bold transition-colors"
+          :class="[compact ? 'h-5 w-5' : 'h-6 w-6', i === index ? 'bg-white/20' : dark ? 'bg-white/10' : 'bg-slate-100 text-slate-500 group-hover:bg-primary-100 group-hover:text-primary-700']"
         >
           <component :is="tab.icon" v-if="tab.icon" class="h-3.5 w-3.5" />
           <template v-else>{{ i + 1 }}</template>

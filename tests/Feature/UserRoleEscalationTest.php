@@ -53,8 +53,7 @@ class UserRoleEscalationTest extends TestCase
 
         $this->actingAs($manager, 'sanctum')
             ->putJson("/api/v1/users/{$sales->id}", ['role_id' => $adminRole->id])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['role_id'], 'errors');
+            ->assertForbidden();
 
         $this->assertNotSame($adminRole->id, $sales->fresh()->role_id);
     }

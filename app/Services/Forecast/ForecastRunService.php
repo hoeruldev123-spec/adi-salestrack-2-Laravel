@@ -2,17 +2,23 @@
 
 namespace App\Services\Forecast;
 
+use App\Exceptions\BusinessRuleException;
 use App\Models\ForecastRun;
 use App\Models\ForecastScenario;
 use App\Models\User;
+use App\Services\ActivityLogService;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ForecastRunService
 {
+    private const MODULE = 'Forecast';
+
+    public function __construct(private readonly ActivityLogService $activityLog) {}
+
     public function paginate(array $filters): LengthAwarePaginator
     {
         return ForecastRun::query()
-            ->with(['user', 'createdBy', 'result', 'principal'])
+            ->with(['user', 'createdBy', 'result', 'principal', 'publisher'])
             ->when($filters['forecast_type'] ?? null, fn ($query, $type) => $query->where('forecast_type', $type))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['principal_id'] ?? null, fn ($query, $principalId) => $query->where('principal_id', $principalId))
@@ -60,12 +66,45 @@ class ForecastRunService
             $data['recommendation_thresholds'] ?? []
         );
 
-        return ForecastRun::create($data);
+        $run = ForecastRun::create($data);
+        $this->activityLog->record('RUN', self::MODULE, "Menjalankan simulasi {$run->name}", $run, $user);
+
+        return $run;
     }
 
     public function destroy(ForecastRun $run): void
     {
+        if ($run->isPublished()) {
+            throw new BusinessRuleException('Hasil prediksi masih dipublikasikan. Batalkan publikasinya sebelum menghapus.');
+        }
+
         $run->delete();
+        $this->activityLog->record('DELETE', self::MODULE, "Menghapus forecast {$run->name}", $run);
+    }
+
+    /** Menyetujui hasil simulasi agar dapat dilihat Sales. */
+    public function publish(ForecastRun $run, User $user): ForecastRun
+    {
+        if ($run->status !== 'COMPLETED') {
+            throw new BusinessRuleException('Hasil prediksi belum dapat dipublikasikan karena simulasi belum selesai.');
+        }
+
+        if (! $run->isPublished()) {
+            $run->update(['published_at' => now(), 'published_by' => $user->id]);
+            $this->activityLog->record('PUBLISH', self::MODULE, "Mempublikasikan hasil prediksi {$run->name}", $run, $user);
+        }
+
+        return $run;
+    }
+
+    public function unpublish(ForecastRun $run, User $user): ForecastRun
+    {
+        if ($run->isPublished()) {
+            $run->update(['published_at' => null, 'published_by' => null]);
+            $this->activityLog->record('UNPUBLISH', self::MODULE, "Membatalkan publikasi hasil prediksi {$run->name}", $run, $user);
+        }
+
+        return $run;
     }
 
     public function scenarios(ForecastRun $run, array $filters): LengthAwarePaginator

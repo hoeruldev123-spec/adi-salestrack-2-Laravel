@@ -7,7 +7,6 @@ use App\Enums\Role;
 use App\Http\Resources\Opportunity\OpportunityResource;
 use App\Models\Opportunity;
 use App\Models\User;
-use App\Services\Report\RevenueReportService;
 use App\Services\Sales\SalesPerformanceService;
 use App\Support\Periods;
 use Carbon\Carbon;
@@ -19,7 +18,6 @@ class DashboardService
 
     public function __construct(
         private readonly SalesPerformanceService $performanceService,
-        private readonly RevenueReportService $revenueReportService,
     ) {}
 
     public function sales(User $user): array
@@ -122,36 +120,6 @@ class DashboardService
         ];
     }
 
-    public function bod(): array
-    {
-        $opportunities = Opportunity::query();
-
-        $won = (clone $opportunities)->where('status', OpportunityStatus::WON->value);
-        $lost = (clone $opportunities)->where('status', OpportunityStatus::LOST->value);
-        $open = (clone $opportunities)->where('status', OpportunityStatus::OPEN->value);
-
-        $wonCount = $won->count();
-        $lostCount = $lost->count();
-        $closed = $wonCount + $lostCount;
-
-        $forecast = $this->revenueReportService->forecast();
-
-        return [
-            'summary' => [
-                'total_revenue' => round((float) $won->sum('value'), 2),
-                'total_pipeline' => round((float) $open->sum('value'), 2),
-                'total_opportunities' => (clone $opportunities)->count(),
-                'win_rate' => $closed > 0 ? round(($wonCount / $closed) * 100, 2) : 0.0,
-                'active_sales_count' => $this->salesUsers()->count(),
-            ],
-            'revenue_trend' => $this->revenueTrend(12),
-            'forecast_6_months' => $forecast['forecast_6_months'],
-            'top_sales' => $this->performanceService->leaderboard(
-                (int) config('salestrack.top_sales_count', 5)
-            ),
-        ];
-    }
-
     private function pipelineByStatus(?int $userId = null): array
     {
         return Opportunity::query()
@@ -194,27 +162,6 @@ class DashboardService
             'month' => $key,
             'opportunities' => $createdGrouped->get($key, collect())->count(),
             'revenue' => round((float) $revenueGrouped->get($key, collect())->sum('value'), 2),
-        ], $keys);
-    }
-
-    private function revenueTrend(int $months): array
-    {
-        $keys = [];
-        $cursor = now()->startOfMonth();
-        for ($i = $months - 1; $i >= 0; $i--) {
-            $keys[] = $cursor->copy()->subMonths($i)->format('Y-m');
-        }
-
-        $won = Opportunity::query()
-            ->where('status', OpportunityStatus::WON->value)
-            ->get(['id', 'status', 'value', 'expected_close_date', 'updated_at']);
-
-        $grouped = $won->groupBy(fn (Opportunity $o) => $this->revenueMonth($o));
-
-        return array_map(fn (string $key) => [
-            'month' => $key,
-            'revenue' => round((float) $grouped->get($key, collect())->sum('value'), 2),
-            'deals' => $grouped->get($key, collect())->count(),
         ], $keys);
     }
 

@@ -2,7 +2,6 @@
 
 namespace App\Services\Forecast;
 
-use App\Enums\TransactionStatus;
 use App\Models\ForecastRun;
 use App\Models\SalesTransaction;
 use App\Support\SqlDialect;
@@ -81,7 +80,7 @@ class HistoricalForecastService
     }
 
     /**
-     * Pendapatan PAID per bulan antara $from dan $to (inklusif). Bulan tanpa
+     * Pendapatan (PAID dan tervalidasi) per bulan antara $from dan $to (inklusif). Bulan tanpa
      * transaksi diisi 0 agar distribusi tidak bias ke atas, dihitung dari bulan
      * pertama yang memiliki transaksi.
      *
@@ -203,7 +202,7 @@ class HistoricalForecastService
     private function baseQuery(bool $excludeOpportunityRevenue)
     {
         return SalesTransaction::query()
-            ->where('sales_transactions.status', TransactionStatus::PAID->value)
+            ->counted()
             ->when($excludeOpportunityRevenue, fn ($query) => $query->whereNull('sales_transactions.opportunity_id'));
     }
 

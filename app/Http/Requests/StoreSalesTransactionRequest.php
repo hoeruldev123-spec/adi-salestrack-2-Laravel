@@ -16,9 +16,8 @@ class StoreSalesTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'opportunity_id' => ['nullable', 'integer', 'exists:opportunities,id'],
+            'opportunity_id' => ['nullable', 'integer', Rule::exists('opportunities', 'id')->where('user_id', $this->user()?->id)],
             'company_id' => ['required', 'integer', 'exists:companies,id'],
-            'user_id' => ['sometimes', 'integer', 'exists:users,id'],
             'transaction_date' => ['required', 'date'],
             'status' => ['sometimes', Rule::in(TransactionStatus::values())],
             'items' => ['required', 'array', 'min:1'],

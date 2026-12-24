@@ -6,19 +6,19 @@ export const notes = `
 Saran untuk pengembangan berikutnya:
 1. Menguji model dengan data riil perusahaan dan periode yang lebih panjang, karena penelitian ini memakai data simulasi.
 2. Menambahkan faktor eksternal (musim, kondisi ekonomi, kebijakan principal) atau membandingkan dengan metode lain seperti regresi atau ARIMA.
-3. Melengkapi modul manajemen target penjualan dan pembandingan realisasi vs target secara otomatis.
+3. Menghubungkan data penjualan langsung dengan sistem perusahaan, sehingga tidak perlu impor file CSV.
 4. Melakukan pengujian performa, beban, dan keamanan yang belum dicakup penelitian ini.
 `
 </script>
 
 <script setup lang="ts">
-import { Database, FlaskConical, Lock, Target } from 'lucide-vue-next'
+import { Database, FlaskConical, Link2, Lock } from 'lucide-vue-next'
 import SlideFrame from '../components/SlideFrame.vue'
 
 const items = [
   { icon: Database, t: 'Data riil & periode lebih panjang', d: 'Validasi model memakai data asli perusahaan, bukan data dummy.' },
   { icon: FlaskConical, t: 'Faktor eksternal & metode pembanding', d: 'Musim, ekonomi, kebijakan principal; bandingkan dengan regresi atau ARIMA.' },
-  { icon: Target, t: 'Manajemen target penjualan', d: 'Target per sales/periode dan perbandingan otomatis dengan realisasi.' },
+  { icon: Link2, t: 'Integrasi data otomatis', d: 'Terhubung langsung dengan sistem perusahaan, tanpa impor file CSV.' },
   { icon: Lock, t: 'Uji performa & keamanan', d: 'Load testing, skalabilitas, dan pengujian keamanan menyeluruh.' },
 ]
 </script>

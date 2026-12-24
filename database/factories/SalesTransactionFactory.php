@@ -25,6 +25,7 @@ class SalesTransactionFactory extends Factory
             'transaction_number' => 'STX-'.date('Y').'-'.fake()->unique()->numberBetween(100000, 999999),
             'total_amount' => fake()->numberBetween(5_000_000, 1_000_000_000),
             'status' => 'PAID',
+            'validation_status' => 'VALIDATED',
         ];
     }
 }

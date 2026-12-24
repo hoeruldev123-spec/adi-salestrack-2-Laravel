@@ -7,17 +7,14 @@ use App\Models\Company;
 use App\Models\MasterPrincipal;
 use App\Models\Product;
 use App\Models\Role as RoleModel;
-use App\Models\User;
+use App\Models\SalesTransaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesActors;
 use Tests\TestCase;
 
 /**
- * Pembagian wewenang master data:
- * - SALES_MANAGER: tambah/ubah product, principal, company, price list;
- *   buat & nonaktifkan akun SALES saja. Hapus tetap khusus ADMIN.
- * - SALES: tambah company (prospek, belum diverifikasi), ubah company milik
- *   sendiri selama belum diverifikasi, tidak bisa menghapus.
+ * Master data (produk, principal, pelanggan) dan pengguna hanya dikelola Admin.
+ * Sales dan Manager Sales tetap dapat membacanya untuk mengisi form dan filter.
  */
 class MasterDataAccessTest extends TestCase
 {
@@ -28,22 +25,20 @@ class MasterDataAccessTest extends TestCase
         return RoleModel::firstOrCreate(['name' => $role], ['description' => $role])->id;
     }
 
-    // ---------- Sales Manager: master data ----------
-
-    public function test_manager_can_create_and_update_principal_and_product(): void
+    public function test_admin_can_create_and_update_principal_and_product(): void
     {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
+        $admin = $this->actor(Role::ADMIN->value);
 
-        $principalId = $this->actingAs($manager, 'sanctum')
+        $principalId = $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/principals', ['name' => 'Principal Baru', 'code' => 'PB01'])
             ->assertCreated()
             ->json('data.id');
 
-        $this->actingAs($manager, 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->putJson("/api/v1/principals/{$principalId}", ['name' => 'Principal Update'])
             ->assertOk();
 
-        $productId = $this->actingAs($manager, 'sanctum')
+        $productId = $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/products', [
                 'principal_id' => $principalId,
                 'name' => 'Switch 48 Port',
@@ -53,101 +48,21 @@ class MasterDataAccessTest extends TestCase
             ->assertCreated()
             ->json('data.id');
 
-        $this->actingAs($manager, 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->putJson("/api/v1/products/{$productId}", ['name' => 'Switch 48 Port PoE'])
             ->assertOk()
             ->assertJsonPath('data.name', 'Switch 48 Port PoE');
     }
 
-    public function test_manager_cannot_delete_master_data(): void
+    public function test_admin_company_is_verified_immediately(): void
     {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $principal = MasterPrincipal::factory()->create();
-        $product = Product::factory()->create(['principal_id' => $principal->id]);
-        $company = Company::factory()->create();
+        $admin = $this->actor(Role::ADMIN->value);
 
-        $this->actingAs($manager, 'sanctum')->deleteJson("/api/v1/products/{$product->id}")->assertForbidden();
-        $this->actingAs($manager, 'sanctum')->deleteJson("/api/v1/principals/{$principal->id}")->assertForbidden();
-        $this->actingAs($manager, 'sanctum')->deleteJson("/api/v1/companies/{$company->id}")->assertForbidden();
-    }
-
-    public function test_manager_company_is_verified_immediately(): void
-    {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-
-        $this->actingAs($manager, 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/companies', ['name' => 'PT Sumber Makmur'])
             ->assertCreated()
             ->assertJsonPath('data.verification_status', 'VERIFIED')
-            ->assertJsonPath('data.verified_by', $manager->id);
-    }
-
-    public function test_sales_and_management_cannot_create_product(): void
-    {
-        $principal = MasterPrincipal::factory()->create();
-
-        foreach ([Role::SALES->value, Role::MANAGEMENT->value] as $role) {
-            $this->actingAs($this->actor($role), 'sanctum')
-                ->postJson('/api/v1/products', [
-                    'principal_id' => $principal->id,
-                    'name' => 'X',
-                    'type' => 'PRODUCT',
-                    'price' => 1,
-                ])
-                ->assertForbidden();
-        }
-    }
-
-    // ---------- Sales Manager: users ----------
-
-    public function test_manager_can_create_sales_account(): void
-    {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-
-        $this->actingAs($manager, 'sanctum')
-            ->postJson('/api/v1/users', [
-                'name' => 'Sales Baru',
-                'email' => 'sales.baru@example.com',
-                'password' => 'password123',
-                'role_id' => $this->roleId(Role::SALES->value),
-            ])
-            ->assertCreated();
-
-        $this->assertDatabaseHas('users', ['email' => 'sales.baru@example.com']);
-    }
-
-    public function test_manager_cannot_create_admin_or_manager_account(): void
-    {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $this->roleId(Role::SALES->value);
-
-        foreach ([Role::ADMIN->value, Role::SALES_MANAGER->value, Role::MANAGEMENT->value] as $i => $role) {
-            $this->actingAs($manager, 'sanctum')
-                ->postJson('/api/v1/users', [
-                    'name' => 'Nakal',
-                    'email' => "nakal{$i}@example.com",
-                    'password' => 'password123',
-                    'role_id' => $this->roleId($role),
-                ])
-                ->assertStatus(422)
-                ->assertJsonValidationErrors(['role_id'], 'errors');
-        }
-
-        $this->assertDatabaseMissing('users', ['name' => 'Nakal']);
-    }
-
-    public function test_manager_can_deactivate_sales_and_tokens_are_revoked(): void
-    {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $sales = $this->actor(Role::SALES->value);
-        $sales->createToken('test');
-
-        $this->actingAs($manager, 'sanctum')
-            ->putJson("/api/v1/users/{$sales->id}", ['status' => 'INACTIVE'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'INACTIVE');
-
-        $this->assertSame(0, $sales->tokens()->count());
+            ->assertJsonPath('data.verified_by', $admin->id);
     }
 
     public function test_manager_cannot_edit_admin_or_other_manager(): void
@@ -167,20 +82,6 @@ class MasterDataAccessTest extends TestCase
         $this->assertSame('ACTIVE', $admin->fresh()->status);
     }
 
-    public function test_manager_cannot_reset_sales_password_or_delete_user(): void
-    {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $sales = $this->actor(Role::SALES->value);
-
-        $this->actingAs($manager, 'sanctum')
-            ->putJson("/api/v1/users/{$sales->id}", ['password' => 'gantipassword'])
-            ->assertStatus(422);
-
-        $this->actingAs($manager, 'sanctum')
-            ->deleteJson("/api/v1/users/{$sales->id}")
-            ->assertForbidden();
-    }
-
     public function test_manager_cannot_deactivate_self(): void
     {
         $manager = $this->actor(Role::SALES_MANAGER->value);
@@ -190,35 +91,13 @@ class MasterDataAccessTest extends TestCase
             ->assertStatus(422);
     }
 
-    // ---------- Sales: company baru ----------
-
-    public function test_sales_can_create_unverified_company(): void
-    {
-        $sales = $this->actor(Role::SALES->value);
-
-        $this->actingAs($sales, 'sanctum')
-            ->postJson('/api/v1/companies', ['name' => 'PT Prospek Baru', 'npwp' => '01.234.567.8-901.000'])
-            ->assertCreated()
-            ->assertJsonPath('data.verification_status', 'UNVERIFIED')
-            ->assertJsonPath('data.created_by', $sales->id)
-            ->assertJsonPath('data.npwp', '012345678901000');
-    }
-
-    public function test_sales_cannot_set_company_status(): void
-    {
-        $this->actingAs($this->actor(Role::SALES->value), 'sanctum')
-            ->postJson('/api/v1/companies', ['name' => 'PT Baru', 'status' => 'INACTIVE'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['status'], 'errors');
-    }
-
     public function test_duplicate_company_name_is_rejected(): void
     {
         Company::factory()->create(['name' => 'PT ABC']);
-        $sales = $this->actor(Role::SALES->value);
+        $admin = $this->actor(Role::ADMIN->value);
 
         foreach (['PT. ABC', 'pt abc', 'ABC', 'PT.ABC Tbk'] as $name) {
-            $this->actingAs($sales, 'sanctum')
+            $this->actingAs($admin, 'sanctum')
                 ->postJson('/api/v1/companies', ['name' => $name])
                 ->assertStatus(422)
                 ->assertJsonValidationErrors(['name'], 'errors');
@@ -231,7 +110,7 @@ class MasterDataAccessTest extends TestCase
     {
         Company::factory()->create(['name' => 'PT Satu', 'npwp' => '012345678901000']);
 
-        $this->actingAs($this->actor(Role::SALES->value), 'sanctum')
+        $this->actingAs($this->actor(Role::ADMIN->value), 'sanctum')
             ->postJson('/api/v1/companies', ['name' => 'PT Dua', 'npwp' => '01.234.567.8-901.000'])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['npwp'], 'errors');
@@ -249,28 +128,6 @@ class MasterDataAccessTest extends TestCase
             ->assertJsonPath('data.0.name', 'PT ABC');
     }
 
-    public function test_sales_can_edit_own_unverified_company_only(): void
-    {
-        $sales = $this->actor(Role::SALES->value);
-        $otherSales = $this->actor(Role::SALES->value);
-
-        $mine = Company::factory()->create(Company::ownershipAttributes($sales) + ['name' => 'PT Milik Saya']);
-        $theirs = Company::factory()->create(Company::ownershipAttributes($otherSales) + ['name' => 'PT Milik Dia']);
-        $verified = Company::factory()->create(['name' => 'PT Lama']);
-
-        $this->actingAs($sales, 'sanctum')
-            ->putJson("/api/v1/companies/{$mine->id}", ['phone' => '0811'])
-            ->assertOk();
-
-        $this->actingAs($sales, 'sanctum')
-            ->putJson("/api/v1/companies/{$theirs->id}", ['phone' => '0811'])
-            ->assertForbidden();
-
-        $this->actingAs($sales, 'sanctum')
-            ->putJson("/api/v1/companies/{$verified->id}", ['phone' => '0811'])
-            ->assertForbidden();
-    }
-
     public function test_sales_cannot_delete_or_verify_company(): void
     {
         $sales = $this->actor(Role::SALES->value);
@@ -278,23 +135,6 @@ class MasterDataAccessTest extends TestCase
 
         $this->actingAs($sales, 'sanctum')->deleteJson("/api/v1/companies/{$company->id}")->assertForbidden();
         $this->actingAs($sales, 'sanctum')->postJson("/api/v1/companies/{$company->id}/verify")->assertForbidden();
-    }
-
-    public function test_manager_can_verify_company_and_sales_loses_edit_right(): void
-    {
-        $sales = $this->actor(Role::SALES->value);
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $company = Company::factory()->create(Company::ownershipAttributes($sales));
-
-        $this->actingAs($manager, 'sanctum')
-            ->postJson("/api/v1/companies/{$company->id}/verify")
-            ->assertOk()
-            ->assertJsonPath('data.verification_status', 'VERIFIED')
-            ->assertJsonPath('data.verified_by', $manager->id);
-
-        $this->actingAs($sales, 'sanctum')
-            ->putJson("/api/v1/companies/{$company->id}", ['phone' => '0811'])
-            ->assertForbidden();
     }
 
     public function test_companies_can_be_filtered_by_verification_status(): void
@@ -320,5 +160,70 @@ class MasterDataAccessTest extends TestCase
         $new = Company::resolveByName('PT Klien Baru', $sales);
         $this->assertSame('UNVERIFIED', $new->verification_status);
         $this->assertSame($sales->id, $new->created_by);
+    }
+
+    public function test_only_admin_can_manage_master_data(): void
+    {
+        $principal = MasterPrincipal::factory()->create();
+        $product = Product::factory()->create(['principal_id' => $principal->id]);
+        $company = Company::factory()->create(['verification_status' => 'UNVERIFIED']);
+
+        foreach ([Role::SALES->value, Role::SALES_MANAGER->value] as $role) {
+            $this->actingAs($this->actor($role), 'sanctum');
+
+            $this->postJson('/api/v1/products', ['principal_id' => $principal->id, 'name' => 'X', 'type' => 'PRODUCT', 'price' => 1])->assertForbidden();
+            $this->putJson("/api/v1/products/{$product->id}", ['name' => 'X'])->assertForbidden();
+            $this->deleteJson("/api/v1/products/{$product->id}")->assertForbidden();
+            $this->postJson('/api/v1/principals', ['name' => 'X'])->assertForbidden();
+            $this->deleteJson("/api/v1/principals/{$principal->id}")->assertForbidden();
+            $this->postJson('/api/v1/companies', ['name' => 'PT X'])->assertForbidden();
+            $this->putJson("/api/v1/companies/{$company->id}", ['phone' => '0811'])->assertForbidden();
+            $this->postJson("/api/v1/companies/{$company->id}/verify")->assertForbidden();
+            $this->deleteJson("/api/v1/companies/{$company->id}")->assertForbidden();
+
+            $this->getJson('/api/v1/products')->assertOk();
+            $this->getJson('/api/v1/companies')->assertOk();
+        }
+
+        $this->actingAs($this->actor(Role::ADMIN->value), 'sanctum')
+            ->postJson("/api/v1/companies/{$company->id}/verify")
+            ->assertOk()
+            ->assertJsonPath('data.verification_status', 'VERIFIED');
+    }
+
+    public function test_only_admin_can_manage_users(): void
+    {
+        $sales = $this->actor(Role::SALES->value);
+        $payload = [
+            'name' => 'Sales Baru',
+            'email' => 'sales.baru@example.com',
+            'password' => 'password123',
+            'role_id' => $this->roleId(Role::SALES->value),
+        ];
+
+        $this->actingAs($this->actor(Role::SALES_MANAGER->value), 'sanctum');
+        $this->getJson('/api/v1/users')->assertForbidden();
+        $this->postJson('/api/v1/users', $payload)->assertForbidden();
+        $this->putJson("/api/v1/users/{$sales->id}", ['status' => 'INACTIVE'])->assertForbidden();
+        $this->deleteJson("/api/v1/users/{$sales->id}")->assertForbidden();
+
+        $sales->createToken('test');
+        $this->actingAs($this->actor(Role::ADMIN->value), 'sanctum');
+        $this->postJson('/api/v1/users', $payload)->assertCreated();
+        $this->putJson("/api/v1/users/{$sales->id}", ['status' => 'INACTIVE'])->assertOk();
+        $this->assertSame(0, $sales->tokens()->count());
+        $this->deleteJson("/api/v1/users/{$sales->id}")->assertOk();
+    }
+
+    public function test_user_with_transactions_cannot_be_deleted(): void
+    {
+        $sales = $this->actor(Role::SALES->value);
+        SalesTransaction::factory()->create(['user_id' => $sales->id, 'opportunity_id' => null]);
+
+        $this->actingAs($this->actor(Role::ADMIN->value), 'sanctum')
+            ->deleteJson("/api/v1/users/{$sales->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseCount('sales_transactions', 1);
     }
 }

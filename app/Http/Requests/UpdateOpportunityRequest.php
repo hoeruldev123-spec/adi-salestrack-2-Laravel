@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use App\Enums\OpportunityStage;
 use App\Enums\OpportunityStatus;
+use App\Models\Company;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateOpportunityRequest extends FormRequest
 {
@@ -19,7 +21,6 @@ class UpdateOpportunityRequest extends FormRequest
         return [
             'company_id' => ['sometimes', 'nullable', 'integer', 'exists:companies,id'],
             'principal_id' => ['sometimes', 'nullable', 'integer', 'exists:principals,id'],
-            'user_id' => ['sometimes', 'integer', 'exists:users,id'],
             'title' => ['sometimes', 'string', 'max:255'],
             'project_name' => ['sometimes', 'string', 'max:200'],
             'client_name' => ['sometimes', 'nullable', 'string', 'max:200'],
@@ -48,18 +49,30 @@ class UpdateOpportunityRequest extends FormRequest
         ];
     }
 
+    public function after(): array
+    {
+        return [
+            function (Validator $validator) {
+                if ($this->filled('client_name') && $this->has('company_id') && ! $this->filled('company_id')) {
+                    $validator->errors()->add(
+                        'client_name',
+                        'Pelanggan belum terdaftar. Minta Admin menambahkannya di Master Pelanggan.'
+                    );
+                }
+            },
+        ];
+    }
+
     protected function prepareForValidation(): void
     {
         if (! $this->has('company_id') && $this->filled('client_name')) {
-            $company = \App\Models\Company::resolveByName(
-                (string) $this->input('client_name'),
-                $this->user()
-            );
-            $this->merge(['company_id' => $company->id]);
+            // Pelanggan dikelola Admin; di sini hanya mencocokkan yang sudah terdaftar.
+            $company = Company::findByName((string) $this->input('client_name'));
+            $this->merge(['company_id' => $company?->id]);
         }
 
         if (! $this->filled('client_name') && $this->filled('company_id')) {
-            $company = \App\Models\Company::find($this->input('company_id'));
+            $company = Company::find($this->input('company_id'));
             if ($company) {
                 $this->merge(['client_name' => $company->name]);
             }

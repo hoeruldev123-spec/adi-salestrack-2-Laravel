@@ -35,9 +35,17 @@ import {
   CircleHelp,
   Keyboard,
   LifeBuoy,
+  BadgeCheck,
+  Flag,
+  FileUp,
+  Megaphone,
+  Printer,
+  History,
+  Settings,
 } from 'lucide-vue-next'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { PAGE_HELP, SHORTCUTS } from '@/utils/pageHelp'
+import { ROLE_LABELS } from '@/constants'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -137,19 +145,22 @@ const allMenus: MenuItem[] = [
     key: 'master',
     icon: Users,
     children: [
-      { label: 'Users', to: '/users', icon: Users, roles: ['ADMIN', 'SALES_MANAGER'] },
-      { label: 'Roles', to: '/roles', icon: Shield, roles: ['ADMIN'] },
-      { label: 'Companies', to: '/companies', icon: Building2, roles: ['ADMIN', 'SALES_MANAGER', 'SALES'] },
-      { label: 'Principals', to: '/principals', icon: Factory, roles: ['ADMIN', 'SALES_MANAGER'] },
-      { label: 'Products', to: '/products', icon: Package, roles: ['ADMIN', 'SALES_MANAGER'] },
-      { label: 'Kategori Produk', to: '/product-categories', icon: Tags, roles: ['ADMIN', 'SALES_MANAGER'] },
-      { label: 'Spesifikasi Produk', to: '/product-specifications', icon: ClipboardList, roles: ['ADMIN', 'SALES_MANAGER'] },
-      { label: 'Price List', to: '/price-lists', icon: BadgeDollarSign, roles: ['ADMIN', 'SALES_MANAGER'] },
+      { label: 'Users', to: '/users', icon: Users },
+      { label: 'Roles', to: '/roles', icon: Shield },
+      { label: 'Companies', to: '/companies', icon: Building2 },
+      { label: 'Principals', to: '/principals', icon: Factory },
+      { label: 'Products', to: '/products', icon: Package },
+      { label: 'Kategori Produk', to: '/product-categories', icon: Tags },
+      { label: 'Spesifikasi Produk', to: '/product-specifications', icon: ClipboardList },
+      { label: 'Price List', to: '/price-lists', icon: BadgeDollarSign },
     ],
   },
   { label: 'Opportunity', key: 'opportunities', to: '/opportunities', icon: Target },
   { label: 'Activity', key: 'activities', to: '/activities', icon: ActivityIcon },
   { label: 'Transaction', key: 'transactions', to: '/transactions', icon: Receipt },
+  { label: 'Validasi Transaksi', key: 'transaction_validation', to: '/transaction-validation', icon: BadgeCheck },
+  { label: 'Target Penjualan', key: 'sales_targets', to: '/sales-targets', icon: Flag },
+  { label: 'Impor Data Historis', key: 'sales_imports', to: '/sales-imports', icon: FileUp },
   { label: 'Analytics', key: 'analytics', to: '/analytics', icon: BarChart3 },
   {
     label: 'Forecast',
@@ -169,6 +180,10 @@ const allMenus: MenuItem[] = [
     to: '/recommendations',
     icon: Lightbulb,
   },
+  { label: 'Hasil Prediksi', key: 'published_forecasts', to: '/published-forecasts', icon: Megaphone },
+  { label: 'Laporan', key: 'reports', to: '/reports', icon: Printer },
+  { label: 'Riwayat Aktivitas', key: 'activity_logs', to: '/activity-logs', icon: History },
+  { label: 'Konfigurasi Sistem', key: 'settings', to: '/settings', icon: Settings },
 ]
 
 const menus = computed(() =>
@@ -365,15 +380,7 @@ async function handleLogout() {
   ui.celebrate('logout', name ? `Terima kasih, ${name}. Anda telah keluar dengan aman.` : 'Anda telah keluar dengan aman.')
 }
 
-const displayRole = computed(() => {
-  const map: Record<string, string> = {
-    ADMIN: 'Administrator',
-    SALES: 'Sales',
-    SALES_MANAGER: 'Sales Manager',
-    MANAGEMENT: 'Management',
-  }
-  return map[auth.roleName] ?? auth.roleName
-})
+const displayRole = computed(() => ROLE_LABELS[auth.roleName] ?? auth.roleName)
 </script>
 
 <template>

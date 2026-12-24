@@ -215,16 +215,14 @@ class RevenueReportTest extends TestCase
             ->assertJsonStructure(['errors' => ['end_date']]);
     }
 
-    public function test_manager_and_bod_can_access_revenue_reports(): void
+    public function test_only_manager_can_access_revenue_reports(): void
     {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
-        $bod = $this->actor(Role::MANAGEMENT->value);
-        $admin = $this->actor(Role::ADMIN->value);
+        $this->actingAs($this->actor(Role::SALES_MANAGER->value), 'sanctum')
+            ->getJson('/api/v1/reports/revenue/overview')
+            ->assertOk();
 
-        foreach ([$manager, $bod, $admin] as $actor) {
-            $this->actingAs($actor, 'sanctum')
-                ->getJson('/api/v1/reports/revenue/overview')
-                ->assertOk();
-        }
+        $this->actingAs($this->actor(Role::ADMIN->value), 'sanctum')
+            ->getJson('/api/v1/reports/revenue/overview')
+            ->assertForbidden();
     }
 }

@@ -54,6 +54,11 @@ class ForecastRunResource extends JsonResource
             'result' => $this->whenLoaded('result', fn () => $this->result ? new ForecastResultResource($this->result) : null),
             'started_at' => $this->started_at?->toISOString(),
             'completed_at' => $this->completed_at?->toISOString(),
+            'published_at' => $this->published_at?->toISOString(),
+            'publisher' => $this->whenLoaded('publisher', fn () => $this->publisher ? [
+                'id' => $this->publisher->id,
+                'name' => $this->publisher->name,
+            ] : null),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

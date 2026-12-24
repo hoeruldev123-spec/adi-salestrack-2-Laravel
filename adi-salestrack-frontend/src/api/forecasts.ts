@@ -31,6 +31,8 @@ export interface ForecastRun {
   created_by?: { id: number; name: string } | null
   started_at?: string | null
   completed_at?: string | null
+  published_at?: string | null
+  publisher?: { id: number; name: string } | null
   created_at?: string
 }
 
@@ -311,6 +313,8 @@ interface RawForecastRun {
   created_by?: { id: number; name: string } | null
   started_at?: string | null
   completed_at?: string | null
+  published_at?: string | null
+  publisher?: { id: number; name: string } | null
   created_at?: string
 }
 
@@ -361,6 +365,8 @@ function mapRun(raw: RawForecastRun): ForecastRun {
     created_by: raw.created_by,
     started_at: raw.started_at,
     completed_at: raw.completed_at,
+    published_at: raw.published_at,
+    publisher: raw.publisher,
     created_at: raw.created_at,
   }
 }
@@ -416,6 +422,9 @@ export const forecastsApi = {
     return { id: raw.forecast_run_id, status: raw.status, ...payload } as ForecastRun
   },
   remove: (id: number) => apiDelete(`/forecasting/${id}`),
+  /** Setelah dipublikasikan, hasil prediksi dapat dilihat Sales. */
+  publish: (id: number) => apiPost(`/forecasting/${id}/publish`),
+  unpublish: (id: number) => apiDelete(`/forecasting/${id}/publish`),
   /** Hanya mengganti nama; parameter dan hasil simulasi tidak berubah. */
   rename: async (id: number, forecastName: string) => {
     const res = await http.patch<{ data: RawForecastRun }>(`/forecasting/${id}`, { forecast_name: forecastName })

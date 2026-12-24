@@ -26,7 +26,7 @@ class ActivityService
      */
     public function paginateAll(array $filters, User $authUser): LengthAwarePaginator
     {
-        $canViewAll = in_array($authUser->role?->name, ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'], true);
+        $canViewAll = $authUser->role?->name === 'SALES_MANAGER';
 
         return $this->filteredQuery($filters, $authUser, $canViewAll)
             ->with(['user', 'opportunity.company'])
@@ -41,7 +41,7 @@ class ActivityService
      */
     public function summary(array $filters, User $authUser): array
     {
-        $canViewAll = in_array($authUser->role?->name, ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'], true);
+        $canViewAll = $authUser->role?->name === 'SALES_MANAGER';
         $base = fn () => $this->filteredQuery(array_diff_key($filters, ['status' => 1, 'period' => 1]), $authUser, $canViewAll);
 
         return [

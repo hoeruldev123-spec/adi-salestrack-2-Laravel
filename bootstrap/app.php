@@ -33,7 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*'),
         );
 
-        $exceptions->render(function (\App\Exceptions\DataInUseException $e, Request $request) {
+        $exceptions->render(function (\App\Exceptions\DataInUseException|\App\Exceptions\BusinessRuleException $e, Request $request) {
             if ($request->is('api/*')) {
                 return ApiResponse::error($e->getMessage(), null, 422);
             }
@@ -47,7 +47,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
             if ($request->is('api/*')) {
-                return ApiResponse::forbidden();
+                // Pesan khusus dari policy diteruskan (mis. transaksi terkunci).
+                $message = $e->getMessage();
+
+                return $message !== '' && $message !== 'This action is unauthorized.'
+                    ? ApiResponse::forbidden($message)
+                    : ApiResponse::forbidden();
             }
         });
 

@@ -13,6 +13,7 @@ use App\Enums\ProductType;
 use App\Enums\Role as RoleEnum;
 use App\Enums\TransactionStatus;
 use App\Enums\UserStatus;
+use App\Enums\ValidationStatus;
 use App\Models\Activity;
 use App\Models\Company;
 use App\Models\ForecastRecommendation;
@@ -30,9 +31,13 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductSpecification;
 use App\Models\Role;
+use App\Models\SalesImport;
+use App\Models\SalesTarget;
 use App\Models\SalesTransaction;
 use App\Models\SalesTransactionItem;
+use App\Models\SystemSetting;
 use App\Models\User;
+use App\Models\UserActivityLog;
 use App\Services\Forecast\HistoricalForecastService;
 use App\Services\Forecast\MonteCarloService;
 use App\Services\Forecast\RecommendationService;
@@ -64,6 +69,10 @@ class DatabaseSeeder extends Seeder
         ForecastSimulation::truncate();
         ForecastResult::truncate();
         ForecastRun::truncate();
+        SalesTarget::truncate();
+        SalesImport::truncate();
+        UserActivityLog::truncate();
+        SystemSetting::truncate();
         PriceList::truncate();
         ProductSpecification::truncate();
         Product::truncate();
@@ -77,7 +86,7 @@ class DatabaseSeeder extends Seeder
         $this->command?->info('Seeding Roles...');
         $roles = $this->seedRoles();
 
-        $this->command?->info('Seeding Users (Admin, Manager, Management, and 10 Sales/AM from spreadsheet)...');
+        $this->command?->info('Seeding Users (Admin, Manager, and 10 Sales/AM from spreadsheet)...');
         $users = $this->seedUsers($roles);
 
         $this->command?->info('Seeding Master Principals, Categories, Products & Pricelists from spreadsheet reference...');
@@ -125,14 +134,6 @@ class DatabaseSeeder extends Seeder
             'status' => UserStatus::ACTIVE->value,
         ]);
 
-        $management = User::create([
-            'name' => 'Direksi Management',
-            'email' => 'management@salestrack.app',
-            'password' => $password,
-            'role_id' => $roles[RoleEnum::MANAGEMENT->value]->id,
-            'status' => UserStatus::ACTIVE->value,
-        ]);
-
         $salesRepsData = json_decode(file_get_contents(database_path('data/sales_assignments.json')), true) ?: [];
         $sales = [];
 
@@ -151,7 +152,6 @@ class DatabaseSeeder extends Seeder
         return [
             'admin' => $admin,
             'manager' => $manager,
-            'management' => $management,
             'sales' => $sales,
         ];
     }
@@ -435,6 +435,9 @@ class DatabaseSeeder extends Seeder
                     'total_amount' => $totalValue,
                     'transaction_date' => $closingDate->format('Y-m-d'),
                     'status' => TransactionStatus::PAID->value,
+                    'validation_status' => ValidationStatus::VALIDATED->value,
+                    'validated_by' => $users['manager']->id,
+                    'validated_at' => $closingDate,
                     'created_at' => $closingDate,
                     'updated_at' => $closingDate,
                 ]);

@@ -4,15 +4,20 @@ namespace App\Services\Analytics;
 
 use App\Enums\OpportunityStatus;
 use App\Enums\TransactionStatus;
+use App\Enums\ValidationStatus;
+use App\Models\ForecastRun;
 use App\Models\Opportunity;
 use App\Models\SalesTransaction;
 use App\Models\User;
+use App\Services\Sales\SalesTargetService;
 use App\Support\SqlDialect;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsService
 {
+    public function __construct(private readonly SalesTargetService $salesTargetService) {}
+
     public function dashboard(array|string|null $filters = null, ?User $authUser = null): array
     {
         $period = $this->period($filters);
@@ -24,7 +29,7 @@ class AnalyticsService
         $isSales = $authUser && ($authUser->role?->name === 'SALES');
 
         $paidTransactions = SalesTransaction::query()
-            ->where('status', TransactionStatus::PAID->value)
+            ->counted()
             ->when(! $isAll, fn ($q) => $q->whereBetween('transaction_date', [$from, $to]))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
 
@@ -55,10 +60,7 @@ class AnalyticsService
             ? round($totalRevenue / $wonTransactions, 2)
             : 0;
 
-        $latestForecast = \App\Models\ForecastRun::where('status', 'COMPLETED')
-            ->whereHas('result', fn ($q) => $q->where('mean', '>', 0))
-            ->latest('id')
-            ->first();
+        $latestForecast = $this->latestForecastFor($authUser);
         $forecastRevenue = $latestForecast?->result?->mean ? (float) $latestForecast->result->mean : null;
         $targetProbability = $latestForecast?->result?->target_probability ? (float) $latestForecast->result->target_probability : null;
 
@@ -75,7 +77,25 @@ class AnalyticsService
             'transaction_count' => $wonTransactions,
             'forecast_revenue' => $forecastRevenue,
             'target_probability' => $targetProbability,
+            'sales_target' => $this->salesTargetService->achievement($period, $isSales ? $authUser->id : null),
         ];
+    }
+
+    /**
+     * Prediksi untuk kartu dashboard: Manager Sales melihat hasil terbaru, Sales
+     * hanya yang sudah dipublikasikan, Admin tidak melihat prediksi.
+     */
+    private function latestForecastFor(?User $user): ?ForecastRun
+    {
+        if ($user?->hasRole('ADMIN')) {
+            return null;
+        }
+
+        return ForecastRun::where('status', 'COMPLETED')
+            ->whereHas('result', fn ($q) => $q->where('mean', '>', 0))
+            ->when($user?->hasRole('SALES'), fn ($q) => $q->published()->reorder()->latest('published_at'))
+            ->latest('id')
+            ->first();
     }
 
     public function revenue(array $filters = [], ?User $authUser = null): array
@@ -91,7 +111,7 @@ class AnalyticsService
         $isSales = $authUser && ($authUser->role?->name === 'SALES');
 
         $base = SalesTransaction::query()
-            ->where('status', TransactionStatus::PAID->value)
+            ->counted()
             ->when(! $isAll && $from && $to, fn ($q) => $q->whereBetween('transaction_date', [$from, $to]))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
 
@@ -199,7 +219,7 @@ class AnalyticsService
         $isSales = $authUser && ($authUser->role?->name === 'SALES');
 
         $transactions = SalesTransaction::query()
-            ->where('status', TransactionStatus::PAID->value)
+            ->counted()
             ->when(! $isAll && $from && $to, fn ($q) => $q->whereBetween('transaction_date', [$from, $to]))
             ->when($isSales, fn ($q) => $q->where('user_id', $authUser->id));
 
@@ -242,6 +262,7 @@ class AnalyticsService
             ->join('sales_transactions', 'sales_transactions.id', '=', 'sales_transaction_items.sales_transaction_id')
             ->join('products', 'products.id', '=', 'sales_transaction_items.product_id')
             ->where('sales_transactions.status', TransactionStatus::PAID->value)
+            ->where('sales_transactions.validation_status', ValidationStatus::VALIDATED->value)
             ->when(! $isAll && $from && $to, fn ($q) => $q->whereBetween('sales_transactions.transaction_date', [$from, $to]))
             ->when($isSales, fn ($q) => $q->where('sales_transactions.user_id', $authUser->id))
             ->select('products.id', 'products.name', DB::raw('SUM(sales_transaction_items.subtotal) as revenue'), DB::raw('SUM(sales_transaction_items.quantity) as quantity'))
@@ -363,6 +384,7 @@ class AnalyticsService
             ->join('products', 'products.id', '=', 'sales_transaction_items.product_id')
             ->join('principals', 'principals.id', '=', 'products.principal_id')
             ->where('sales_transactions.status', TransactionStatus::PAID->value)
+            ->where('sales_transactions.validation_status', ValidationStatus::VALIDATED->value)
             ->when($from && $to, fn ($q) => $q->whereBetween('sales_transactions.transaction_date', [$from, $to]))
             ->when($salesUserId, fn ($q) => $q->where('sales_transactions.user_id', $salesUserId))
             ->select('principals.id', 'principals.name', DB::raw('SUM(sales_transaction_items.subtotal) as revenue'))
@@ -397,6 +419,7 @@ class AnalyticsService
             ->join('sales_transactions', 'sales_transactions.id', '=', 'sales_transaction_items.sales_transaction_id')
             ->join('products', 'products.id', '=', 'sales_transaction_items.product_id')
             ->where('sales_transactions.status', TransactionStatus::PAID->value)
+            ->where('sales_transactions.validation_status', ValidationStatus::VALIDATED->value)
             ->when($from && $to, fn ($q) => $q->whereBetween('sales_transactions.transaction_date', [$from, $to]))
             ->when($salesUserId, fn ($q) => $q->where('sales_transactions.user_id', $salesUserId))
             ->select('products.id', 'products.name', DB::raw('SUM(sales_transaction_items.subtotal) as revenue'))
@@ -427,7 +450,7 @@ class AnalyticsService
 
     private function averageDealSize(?string $from = null, ?string $to = null, ?int $salesUserId = null): float
     {
-        $paid = SalesTransaction::where('status', TransactionStatus::PAID->value)
+        $paid = SalesTransaction::query()->counted()
             ->when($from && $to, fn ($q) => $q->whereBetween('transaction_date', [$from, $to]))
             ->when($salesUserId, fn ($q) => $q->where('user_id', $salesUserId));
 

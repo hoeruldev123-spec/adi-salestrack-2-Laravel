@@ -1,9 +1,9 @@
 <script lang="ts">
 export const title = 'Pengujian Sistem'
 export const notes = `
-(Tab Black Box) Untuk RM-02, fungsi sistem diuji dengan Black Box Testing (Tabel 4.19). Ada 12 skenario yang mencakup autentikasi dan hak akses, master data, snapshot harga, opportunity, aktivitas, transaksi, simulasi Monte Carlo, skenario what-if, rekomendasi, dan dashboard. Seluruh 12 skenario berstatus valid. Kode backend juga diuji otomatis dengan PHPUnit.
+(Tab Black Box) Untuk RM-02, fungsi sistem diuji dengan Black Box Testing (Tabel 4.28). Ada 21 skenario: 12 skenario fungsi utama dan 9 skenario fitur hasil revisi hak akses, yaitu penguncian dan validasi transaksi, target penjualan, impor data, publikasi prediksi, laporan, riwayat aktivitas, serta konfigurasi sistem. Seluruh 21 skenario berstatus valid. Kode backend juga diuji otomatis dengan PHPUnit.
 
-(Tab UAT) Penerimaan pengguna diuji dengan UAT kepada 6 responden di PT All Data International: 1 Manager Sales dan 5 Sales. Kuesioner skala Likert 1–5 dengan 4 aspek. Persentase kelayakan P = skor aktual / skor maksimum × 100%, dengan kategori Tabel 4.21 (81–100% Sangat Baik). Hasil (Tabel 4.22): kesesuaian fungsional 92,0%, kemudahan penggunaan 88,5%, kejelasan informasi prediksi 87,5%, kemanfaatan keputusan 90,0%. Rata-rata 89,5%, kategori Sangat Baik.
+(Tab UAT) Penerimaan pengguna diuji dengan UAT kepada 6 responden di PT All Data International: 1 Manager Sales dan 5 Sales. Kuesioner skala Likert 1–5 dengan 4 aspek. Persentase kelayakan P = skor aktual / skor maksimum × 100%, dengan kategori Tabel 4.30 (81–100% Sangat Baik). Hasil (Tabel 4.31): kesesuaian fungsional 92,0%, kemudahan penggunaan 88,5%, kejelasan informasi prediksi 87,5%, kemanfaatan keputusan 90,0%. Rata-rata 89,5%, kategori Sangat Baik.
 `
 </script>
 
@@ -13,7 +13,7 @@ import SlideFrame from '../components/SlideFrame.vue'
 import SlideTabs from '../components/SlideTabs.vue'
 import { uat } from '../data'
 
-// Ringkasan Tabel 4.19 (Black Box Testing).
+// Ringkasan Tabel 4.28 (Black Box Testing).
 const cases = [
   { m: 'Autentikasi & RBAC', s: 'Login dengan email & kata sandi valid' },
   { m: 'Autentikasi & RBAC', s: 'Role Sales membuka /users → ditolak' },
@@ -22,11 +22,20 @@ const cases = [
   { m: 'Opportunity Pipeline', s: 'Opportunity multi-item, total otomatis' },
   { m: 'Opportunity Tracking', s: 'Ubah stage, riwayat tercatat' },
   { m: 'Sales Activities', s: 'Catat meeting klien pada opportunity' },
-  { m: 'Sales Transaction', s: 'Deal WON → transaksi PAID' },
+  { m: 'Sales Transaction', s: 'Transaksi PAID divalidasi → deal WON' },
   { m: 'Simulasi Monte Carlo', s: '10.000 iterasi via job queue' },
   { m: 'Skenario What-If', s: 'Win rate +10% dibanding baseline' },
   { m: 'Rekomendasi Preskriptif', s: '6 rekomendasi (4 HIGH, 2 MEDIUM)' },
   { m: 'Dashboard & Analitik', s: '69 bulan data, total Rp 52,974 M' },
+  { m: 'Kunci Transaksi', s: 'Ubah transaksi tervalidasi → ditolak' },
+  { m: 'Validasi Transaksi', s: 'Manager menolak dengan alasan' },
+  { m: 'Target Penjualan', s: 'Isi target, pencapaian terhitung' },
+  { m: 'Impor Data Historis', s: 'CSV: hanya baris valid tersimpan' },
+  { m: 'Publikasi Prediksi', s: 'Terbit → Sales melihat, batal → hilang' },
+  { m: 'Laporan Penjualan', s: 'Sales hanya datanya sendiri' },
+  { m: 'Riwayat Aktivitas', s: 'Aksi tercatat dan dapat difilter' },
+  { m: 'Konfigurasi Sistem', s: 'Alamat baru tampil di kop laporan' },
+  { m: 'Akses Tiga Role', s: 'URL di luar hak akses → dashboard' },
 ]
 
 const tabs = [
@@ -41,23 +50,23 @@ const scaleColors = ['#fecaca', '#fed7aa', '#fde68a', '#bbf7d0', '#34d399']
   <SlideFrame kicker="Hasil · RM-02" title="Pengujian Sistem">
     <SlideTabs :tabs="tabs" class="h-full">
       <template #blackbox>
-        <div class="grid h-full gap-5 md:grid-cols-[1fr_2.4fr]">
+        <div class="grid h-full gap-5 md:grid-cols-[1fr_3.6fr]">
           <div class="rv-zoom flex flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-500 to-emerald-700 p-6 text-center text-white shadow-xl shadow-emerald-700/25" style="--d: 1">
             <svg viewBox="0 0 120 120" class="h-[8rem] w-[8rem]" aria-hidden="true">
               <circle cx="60" cy="60" r="50" fill="none" stroke="rgb(255 255 255 / 0.2)" stroke-width="10" />
               <circle cx="60" cy="60" r="50" fill="none" stroke="white" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" class="draw" style="--len: 315; --d: 3" />
-              <text x="60" y="58" text-anchor="middle" fill="white" font-size="26" font-weight="800">12/12</text>
+              <text x="60" y="58" text-anchor="middle" fill="white" font-size="26" font-weight="800">21/21</text>
               <text x="60" y="78" text-anchor="middle" fill="white" font-size="11" opacity="0.85">skenario</text>
             </svg>
             <p class="mt-3 text-2xl font-extrabold">100% Valid</p>
-            <p class="mt-1 text-sm text-emerald-50">Tabel 4.19 · semua fungsi berjalan sesuai skenario uji</p>
+            <p class="mt-1 text-sm text-emerald-50">Tabel 4.28 · semua fungsi berjalan sesuai skenario uji</p>
           </div>
-          <div class="grid content-start gap-2 sm:grid-cols-2">
+          <div class="grid content-start gap-1.5 sm:grid-cols-3">
             <div
               v-for="(c, i) in cases"
               :key="i"
-              class="rv flex items-center gap-3 rounded-xl bg-white px-3 py-1.5 ring-1 ring-slate-200"
-              :style="{ '--d': i * 0.45 + 2 }"
+              class="rv flex items-center gap-2.5 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200"
+              :style="{ '--d': i * 0.3 + 2 }"
             >
               <span class="font-mono text-xs font-bold text-slate-400">{{ String(i + 1).padStart(2, '0') }}</span>
               <div class="min-w-0 flex-1">
@@ -94,7 +103,7 @@ const scaleColors = ['#fecaca', '#fed7aa', '#fde68a', '#bbf7d0', '#34d399']
             <div class="rv mt-auto rounded-xl bg-white p-3 ring-1 ring-slate-200" style="--d: 7">
               <div class="flex items-center justify-between text-xs text-slate-500">
                 <span class="font-mono">{{ uat.formula }}</span>
-                <span>Tabel 4.21 – 4.22</span>
+                <span>Tabel 4.30 – 4.31</span>
               </div>
               <div class="mt-2 flex overflow-hidden rounded-lg text-center text-[0.7rem] font-semibold">
                 <div v-for="(s, i) in uat.scale" :key="s.label" class="flex-1 px-1 py-1" :style="{ background: scaleColors[i] }" :class="i === 4 ? 'text-emerald-950 ring-2 ring-inset ring-emerald-700' : 'text-slate-700'">

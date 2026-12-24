@@ -30,7 +30,6 @@ return [
 
     'top_principal_count' => 8,
 
-    'top_sales_count' => 5,
 
     // Akun admin awal untuk SuperAdminSeeder (dibaca lewat config agar tetap
     // jalan saat config sudah di-cache di production).

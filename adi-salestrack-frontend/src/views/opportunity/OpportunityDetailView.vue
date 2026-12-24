@@ -38,7 +38,7 @@ const logs = ref<Awaited<ReturnType<typeof opportunitiesApi.logs>>>([])
 const activities = ref<Activity[]>([])
 const loading = ref(true)
 
-const canEdit = computed(() => auth.isAdmin || auth.isSales || auth.isSalesManager)
+const canEdit = computed(() => auth.isSales)
 
 const itemColumns: ColumnDef[] = [
   { key: 'product', label: 'Produk', render: (r) => (r.product as { name?: string })?.name || r.name || '-' },

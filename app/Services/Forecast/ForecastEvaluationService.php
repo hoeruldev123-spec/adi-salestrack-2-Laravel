@@ -171,7 +171,7 @@ class ForecastEvaluationService
         }
 
         $transactionRevenue = (float) SalesTransaction::query()
-            ->where('status', 'PAID')
+            ->counted()
             ->whereIn('opportunity_id', $opportunityIds)
             ->whereBetween('transaction_date', [$start, $end])
             ->sum('total_amount');
@@ -194,7 +194,7 @@ class ForecastEvaluationService
     public function actualRevenueForPeriod(string $start, string $end): float
     {
         $query = SalesTransaction::query()
-            ->where('status', 'PAID')
+            ->counted()
             ->whereBetween('transaction_date', [$start, $end]);
 
         if ($query->exists()) {
@@ -426,7 +426,7 @@ class ForecastEvaluationService
         $iterations = min($run->simulation_count ?: 10000, 10000);
 
         $lastDate = SalesTransaction::query()
-            ->where('status', \App\Enums\TransactionStatus::PAID->value)
+            ->counted()
             ->max('transaction_date');
 
         if (! $lastDate) {

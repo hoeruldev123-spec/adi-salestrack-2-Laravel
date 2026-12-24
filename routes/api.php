@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\ForecastEvaluationController;
+use App\Http\Controllers\Api\V1\ForecastReportController;
 use App\Http\Controllers\Api\V1\ForecastRunController;
 use App\Http\Controllers\Api\V1\MasterPrincipalController;
 use App\Http\Controllers\Api\V1\OpportunityController;
@@ -16,14 +17,18 @@ use App\Http\Controllers\Api\V1\ProductCategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductSpecificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\PublishedForecastController;
 use App\Http\Controllers\Api\V1\RankingController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\RevenueReportController;
 use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\SalesImportController;
 use App\Http\Controllers\Api\V1\SalesPerformanceController;
 use App\Http\Controllers\Api\V1\SalesProfileController;
 use App\Http\Controllers\Api\V1\SalesReportController;
+use App\Http\Controllers\Api\V1\SalesTargetController;
 use App\Http\Controllers\Api\V1\SalesTransactionController;
+use App\Http\Controllers\Api\V1\SystemSettingController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,7 +53,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('roles', [RoleController::class, 'index']);
         Route::get('users/sales', [UserController::class, 'sales'])
-            ->middleware('role:ADMIN,SALES_MANAGER,MANAGEMENT');
+            ->middleware('role:ADMIN,SALES_MANAGER');
         Route::apiResource('users', UserController::class);
         Route::get('companies/duplicates', [CompanyController::class, 'duplicates']);
         Route::post('companies/{company}/verify', [CompanyController::class, 'verify']);
@@ -67,26 +72,31 @@ Route::prefix('v1')->group(function () {
         ]);
 
         Route::prefix('dashboard')->group(function () {
-            Route::get('sales', [DashboardController::class, 'sales'])->middleware('role:SALES,ADMIN');
+            Route::get('sales', [DashboardController::class, 'sales'])->middleware('role:SALES');
             Route::get('manager', [DashboardController::class, 'manager'])->middleware('role:SALES_MANAGER,ADMIN');
-            Route::get('bod', [DashboardController::class, 'bod'])->middleware('role:MANAGEMENT,ADMIN');
         });
 
         Route::prefix('reports')->group(function () {
-            Route::prefix('sales')->middleware('role:SALES,SALES_MANAGER,MANAGEMENT,ADMIN')->group(function () {
+            Route::prefix('sales')->middleware('role:SALES,SALES_MANAGER,ADMIN')->group(function () {
+                Route::get('/', [SalesReportController::class, 'index']);
                 Route::get('activity', [SalesReportController::class, 'activity']);
                 Route::get('performance', [SalesReportController::class, 'performance']);
                 Route::get('pipeline', [SalesReportController::class, 'pipeline']);
-                Route::get('export', [SalesReportController::class, 'export']);
+                Route::get('export', [SalesReportController::class, 'export'])->middleware('role:SALES_MANAGER');
             });
 
-            Route::prefix('revenue')->middleware('role:SALES_MANAGER,MANAGEMENT,ADMIN')->group(function () {
+            Route::prefix('forecast/{forecast_run}')->middleware('role:SALES_MANAGER')->group(function () {
+                Route::get('/', [ForecastReportController::class, 'show']);
+                Route::get('export', [ForecastReportController::class, 'export']);
+            });
+
+            Route::prefix('revenue')->middleware('role:SALES_MANAGER')->group(function () {
                 Route::get('overview', [RevenueReportController::class, 'overview']);
                 Route::get('forecast', [RevenueReportController::class, 'forecast']);
                 Route::get('comparison', [RevenueReportController::class, 'comparison']);
             });
 
-            Route::prefix('ranking')->middleware('role:SALES_MANAGER,MANAGEMENT,ADMIN')->group(function () {
+            Route::prefix('ranking')->middleware('role:SALES_MANAGER,ADMIN')->group(function () {
                 Route::get('sales', [RankingController::class, 'sales']);
                 Route::get('principals', [RankingController::class, 'principals']);
                 Route::get('accounts', [RankingController::class, 'accounts']);
@@ -94,17 +104,38 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('sales-profiles', [SalesProfileController::class, 'index'])
-            ->middleware('role:SALES_MANAGER,MANAGEMENT,ADMIN');
+            ->middleware('role:SALES_MANAGER,ADMIN');
         Route::get('sales-profiles/{id}', [SalesProfileController::class, 'show'])->whereNumber('id');
         Route::put('sales-profiles/{id}', [SalesProfileController::class, 'update'])->whereNumber('id');
 
         Route::get('sales-performance/leaderboard', [SalesPerformanceController::class, 'leaderboard'])
-            ->middleware('role:SALES_MANAGER,MANAGEMENT,ADMIN');
+            ->middleware('role:SALES_MANAGER,ADMIN');
         Route::get('sales-performance/team-summary', [SalesPerformanceController::class, 'teamSummary'])
-            ->middleware('role:SALES_MANAGER,MANAGEMENT,ADMIN');
+            ->middleware('role:SALES_MANAGER,ADMIN');
 
         Route::get('activity-logs', [ActivityLogController::class, 'index'])
-            ->middleware('role:SALES_MANAGER,MANAGEMENT,ADMIN');
+            ->middleware('role:ADMIN');
+        Route::get('activity-logs/modules', [ActivityLogController::class, 'modules'])
+            ->middleware('role:ADMIN');
+
+        Route::middleware('role:ADMIN')->group(function () {
+            Route::get('settings', [SystemSettingController::class, 'index']);
+            Route::put('settings', [SystemSettingController::class, 'update']);
+            Route::get('sales-imports', [SalesImportController::class, 'index']);
+            Route::post('sales-imports', [SalesImportController::class, 'store']);
+            Route::post('sales-imports/preview', [SalesImportController::class, 'preview']);
+        });
+
+        Route::middleware('role:SALES_MANAGER')->group(function () {
+            Route::get('sales-targets', [SalesTargetController::class, 'index']);
+            Route::post('sales-targets', [SalesTargetController::class, 'store']);
+            Route::put('sales-targets/{sales_target}', [SalesTargetController::class, 'update']);
+        });
+
+        Route::middleware('role:SALES,SALES_MANAGER')->group(function () {
+            Route::get('published-forecasts', [PublishedForecastController::class, 'index']);
+            Route::get('published-forecasts/{id}', [PublishedForecastController::class, 'show'])->whereNumber('id');
+        });
 
         Route::apiResource('opportunities', OpportunityController::class);
         Route::get('opportunities/{opportunity}/items', [OpportunityController::class, 'items']);
@@ -114,12 +145,14 @@ Route::prefix('v1')->group(function () {
         Route::get('activities', [ActivityController::class, 'all'])->name('activities.all');
         Route::apiResource('activities', ActivityController::class)->except(['store', 'index']);
 
+        Route::post('transactions/validate', [SalesTransactionController::class, 'validateMany'])
+            ->middleware('role:SALES_MANAGER');
         Route::apiResource('transactions', SalesTransactionController::class)->parameters([
             'transaction' => 'transaction',
         ]);
         Route::get('transactions/{transaction}/items', [SalesTransactionController::class, 'items']);
 
-        Route::prefix('analytics')->middleware('role:ADMIN,SALES_MANAGER,MANAGEMENT,SALES')->group(function () {
+        Route::prefix('analytics')->middleware('role:ADMIN,SALES_MANAGER,SALES')->group(function () {
             Route::get('dashboard', [AnalyticsController::class, 'dashboard']);
             Route::get('revenue', [AnalyticsController::class, 'revenue']);
             Route::get('pipeline', [AnalyticsController::class, 'pipeline']);
@@ -130,9 +163,8 @@ Route::prefix('v1')->group(function () {
             'index', 'show', 'store', 'destroy',
         ]);
 
-        Route::middleware('role:ADMIN,SALES_MANAGER,MANAGEMENT')->group(function () {
-            Route::get('forecasting/configuration', [ForecastRunController::class, 'configuration'])
-                ->middleware('role:ADMIN,SALES_MANAGER');
+        Route::middleware('role:SALES_MANAGER')->group(function () {
+            Route::get('forecasting/configuration', [ForecastRunController::class, 'configuration']);
             Route::get('forecasting', [ForecastRunController::class, 'index']);
             Route::get('forecasting/{forecast_run}', [ForecastRunController::class, 'show']);
             Route::get('forecasting/{forecast_run}/results', [ForecastRunController::class, 'results']);
@@ -143,15 +175,15 @@ Route::prefix('v1')->group(function () {
             Route::get('forecasting/{forecast_run}/evaluation', [ForecastRunController::class, 'evaluation']);
             Route::get('forecasting/{forecast_run}/recommendations', [ForecastRunController::class, 'recommendations']);
 
+            Route::post('forecasting/{forecast_run}/publish', [ForecastRunController::class, 'publish']);
+            Route::delete('forecasting/{forecast_run}/publish', [ForecastRunController::class, 'unpublish']);
+
             Route::get('recommendations', [RecommendationController::class, 'index']);
             Route::get('recommendations/{recommendation}', [RecommendationController::class, 'show']);
 
-            Route::post('forecasting/run', [ForecastRunController::class, 'store'])
-                ->middleware('role:ADMIN,SALES_MANAGER');
-            Route::delete('forecasting/{forecast_run}', [ForecastRunController::class, 'destroy'])
-                ->middleware('role:ADMIN,SALES_MANAGER');
-            Route::patch('forecasting/{forecast_run}', [ForecastRunController::class, 'rename'])
-                ->middleware('role:ADMIN,SALES_MANAGER');
+            Route::post('forecasting/run', [ForecastRunController::class, 'store']);
+            Route::delete('forecasting/{forecast_run}', [ForecastRunController::class, 'destroy']);
+            Route::patch('forecasting/{forecast_run}', [ForecastRunController::class, 'rename']);
         });
 
         Route::get('forecast-runs/{forecast_run}/results', [ForecastRunController::class, 'results']);

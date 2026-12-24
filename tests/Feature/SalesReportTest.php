@@ -6,6 +6,7 @@ use App\Enums\OpportunityStatus;
 use App\Enums\Role;
 use App\Models\Opportunity;
 use App\Models\OpportunityLog;
+use App\Models\SalesTransaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesActors;
 use Tests\TestCase;
@@ -153,19 +154,54 @@ class SalesReportTest extends TestCase
             ->assertJsonPath('data.data.0.count', 1);
     }
 
-    public function test_export_returns_csv_stream(): void
+    public function test_sales_report_lists_validated_transactions_only(): void
+    {
+        $manager = $this->actor(Role::SALES_MANAGER->value);
+        $sales = $this->actor(Role::SALES->value);
+        $other = $this->actor(Role::SALES->value);
+        $on = ['transaction_date' => '2025-05-10', 'opportunity_id' => null];
+
+        SalesTransaction::factory()->create($on + ['user_id' => $sales->id, 'total_amount' => 100_000]);
+        SalesTransaction::factory()->create($on + ['user_id' => $other->id, 'total_amount' => 300_000]);
+        SalesTransaction::factory()->create($on + ['user_id' => $sales->id, 'total_amount' => 900_000, 'validation_status' => 'PENDING']);
+        SalesTransaction::factory()->create(['user_id' => $sales->id, 'transaction_date' => '2024-05-10', 'opportunity_id' => null]);
+        $url = '/api/v1/reports/sales?start_date=2025-01-01&end_date=2025-12-31';
+
+        foreach ([$manager, $this->actor(Role::ADMIN->value)] as $viewer) {
+            $this->actingAs($viewer, 'sanctum')
+                ->getJson($url)
+                ->assertOk()
+                ->assertJsonPath('data.company.name', 'PT All Data International')
+                ->assertJsonPath('data.summary.transaction_count', 2)
+                ->assertJsonPath('data.summary.total_revenue', 400_000)
+                ->assertJsonPath('data.by_sales.0.name', $other->name);
+        }
+
+        // Sales hanya memperoleh laporan miliknya sendiri.
+        $this->actingAs($sales, 'sanctum')->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.summary.total_revenue', 100_000)
+            ->assertJsonCount(1, 'data.rows');
+        $this->getJson($url."&sales_id={$other->id}")->assertForbidden();
+    }
+
+    public function test_only_manager_can_download_sales_report(): void
     {
         $sales = $this->actor(Role::SALES->value);
-        Opportunity::factory()->won()->create(['user_id' => $sales->id, 'value' => 100_000]);
+        $transaction = SalesTransaction::factory()->create(['user_id' => $sales->id, 'transaction_date' => now()->toDateString(), 'opportunity_id' => null]);
 
-        $response = $this->actingAs($sales, 'sanctum')
+        foreach ([$sales, $this->actor(Role::ADMIN->value)] as $actor) {
+            $this->actingAs($actor, 'sanctum')->getJson('/api/v1/reports/sales/export')->assertForbidden();
+        }
+
+        $response = $this->actingAs($this->actor(Role::SALES_MANAGER->value), 'sanctum')
             ->get('/api/v1/reports/sales/export');
 
         $response->assertOk();
         $this->assertStringStartsWith('text/csv', $response->headers->get('Content-Type'));
         $this->assertStringContainsString('attachment;', $response->headers->get('Content-Disposition'));
-        $this->assertStringContainsString('sales_id,sales_name,sales_email', $response->getContent());
-        $this->assertStringContainsString($sales->email, $response->getContent());
+        $this->assertStringContainsString('nomor_transaksi,tanggal,pelanggan', $response->getContent());
+        $this->assertStringContainsString($transaction->transaction_number, $response->getContent());
     }
 
     public function test_report_validates_date_range(): void

@@ -9,13 +9,13 @@ import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { useAuthStore } from '@/stores/auth'
 import { getApiErrorMessage } from '@/utils/form'
-import { TRANSACTION_STATUSES, AVAILABLE_YEARS } from '@/constants'
+import { TRANSACTION_STATUSES, VALIDATION_OPTIONS, AVAILABLE_YEARS } from '@/constants'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import BaseSelect from '@/components/common/BaseSelect.vue'
 import CrudTable from '@/components/common/CrudTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
-import BaseModal from '@/components/common/BaseModal.vue'
+import TransactionDetailModal from '@/components/transaction/TransactionDetailModal.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const router = useRouter()
@@ -26,6 +26,7 @@ const { formatRupiah, formatDate } = useFormat()
 const filters = ref<Record<string, unknown>>({
   year: undefined,
   status: undefined,
+  validation_status: undefined,
   sales_id: undefined,
   principal_id: undefined,
 })
@@ -35,9 +36,7 @@ const page = usePagination((params) => transactionsApi.list({ ...filters.value, 
 const users = ref<User[]>([])
 const principals = ref<Principal[]>([])
 
-const detailOpen = ref(false)
 const detail = ref<SalesTransaction | null>(null)
-const detailItems = ref<Awaited<ReturnType<typeof transactionsApi.items>>>([])
 
 const columns: ColumnDef[] = [
   { key: 'transaction_number', label: 'Nomor', render: (r) => r.transaction_number || `#${r.id}` },
@@ -67,14 +66,32 @@ const columns: ColumnDef[] = [
       (r.sales as { name?: string })?.name || (r.user as { name?: string })?.name || '-',
   },
   { key: 'transaction_date', label: 'Tanggal', render: (r) => formatDate(r.transaction_date as string) },
-  { key: 'status', label: 'Status', render: (r) => h(BaseBadge, { value: r.status as string }) },
+  {
+    key: 'validation_status',
+    label: 'Validasi',
+    render: (r) =>
+      h('div', { class: 'flex flex-col items-start gap-1' }, [
+        h(BaseBadge, { value: r.validation_status as string }, () => r.validation_label as string),
+        r.validation_status === 'REJECTED' && r.validation_note
+          ? h('span', { class: 'line-clamp-2 max-w-[14rem] text-xs text-red-600', title: r.validation_note as string }, r.validation_note as string)
+          : null,
+      ]),
+  },
+  { key: 'status', label: 'Pembayaran', render: (r) => h(BaseBadge, { value: r.status as string }) },
   { key: 'total_amount', label: 'Total', align: 'right', render: (r) => formatRupiah(r.total_amount as number) },
 ]
 
 function openDetail(row: Record<string, unknown>) {
   detail.value = row as unknown as SalesTransaction
-  detailOpen.value = true
-  transactionsApi.items(Number(row.id)).then((items) => (detailItems.value = items))
+}
+
+function openEdit(row: Record<string, unknown>) {
+  router.push({ name: 'transaction-edit', params: { id: Number(row.id) } })
+}
+
+// Transaksi yang sudah divalidasi terkunci; selebihnya masih boleh diperbaiki Sales.
+function isUnlocked(row: Record<string, unknown>): boolean {
+  return row.validation_status !== 'VALIDATED'
 }
 
 async function remove(row: Record<string, unknown>) {
@@ -103,8 +120,8 @@ watch(
 
 onMounted(async () => {
   page.load()
-  if (auth.isAdmin || auth.isSalesManager || auth.isManagement) {
-    users.value = await usersApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
+  if (auth.isAdmin || auth.isSalesManager) {
+    users.value = await usersApi.sales().catch(() => [])
   }
   principals.value = await principalsApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
 })
@@ -119,10 +136,14 @@ onMounted(async () => {
         <BaseSelect v-model="filters.year" :options="AVAILABLE_YEARS" all-label="Semua Periode" width="w-36" />
       </div>
       <div>
-        <label class="label">Status</label>
+        <label class="label">Validasi</label>
+        <BaseSelect v-model="filters.validation_status" :options="VALIDATION_OPTIONS" all-label="Semua Validasi" width="w-44" />
+      </div>
+      <div>
+        <label class="label">Pembayaran</label>
         <BaseSelect v-model="filters.status" :options="TRANSACTION_STATUSES" all-label="Semua Status" width="w-40" />
       </div>
-      <div v-if="auth.isAdmin || auth.isSalesManager || auth.isManagement">
+      <div v-if="auth.isAdmin || auth.isSalesManager">
         <label class="label">Sales</label>
         <BaseSelect v-model="filters.sales_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" all-label="Semua Sales" width="w-44" />
       </div>
@@ -131,7 +152,7 @@ onMounted(async () => {
         <BaseSelect v-model="filters.principal_id" :options="principals.map((p) => ({ value: p.id, label: p.name }))" all-label="Semua Principal" width="w-44" />
       </div>
       <button
-        v-if="auth.isAdmin || auth.isSales || auth.isSalesManager"
+        v-if="auth.isSales"
         class="btn-primary ml-auto"
         @click="router.push('/transactions/new')"
       >
@@ -144,11 +165,16 @@ onMounted(async () => {
         :columns="columns"
         :rows="page.items as unknown[]"
         :loading="page.loading"
-        action-label="Buat Transaction"
-        :show-edit="false"
-        :show-delete="auth.isAdmin || auth.isSales || auth.isSalesManager"
+        :action-label="auth.isSales ? 'Buat Transaction' : ''"
+        :empty-subtitle="auth.isSales ? 'Mulai dengan menambahkan data baru' : 'Belum ada transaksi yang sesuai filter'"
+        show-view
+        :show-edit="auth.isSales"
+        :show-delete="auth.isSales"
+        :row-can-edit="isUnlocked"
+        :row-can-delete="isUnlocked"
         @action="router.push('/transactions/new')"
         @view="openDetail"
+        @edit="openEdit"
         @delete="remove"
       />
       <Pagination
@@ -160,67 +186,6 @@ onMounted(async () => {
       />
     </div>
 
-    <BaseModal :open="detailOpen" title="Detail Transaction" width="max-w-2xl" @close="detailOpen = false">
-      <div v-if="detail" class="space-y-4">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <p class="text-xs text-slate-500">Nomor</p>
-            <p class="text-sm font-medium text-slate-800">{{ detail.transaction_number || `#${detail.id}` }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Status</p>
-            <BaseBadge :value="detail.status" />
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Opportunity</p>
-            <p class="text-sm font-medium text-slate-800">{{ detail.opportunity?.title || '-' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Perusahaan / Klien</p>
-            <p class="text-sm font-medium text-slate-800">{{ detail.company?.name || '-' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Sales</p>
-            <p class="text-sm font-medium text-slate-800">{{ detail.sales?.name || detail.user?.name || '-' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Principal</p>
-            <p class="text-sm font-medium text-slate-800">{{ detail.opportunity?.principal?.name || '-' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Tanggal</p>
-            <p class="text-sm font-medium text-slate-800">{{ formatDate(detail.transaction_date) }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-500">Total</p>
-            <p class="text-sm font-bold text-slate-800">{{ formatRupiah(detail.total_amount) }}</p>
-          </div>
-        </div>
-        <div>
-          <p class="label">Item</p>
-          <table v-if="detailItems.length" class="table-base">
-            <thead>
-              <tr>
-                <th>Produk</th>
-                <th class="w-16">Qty</th>
-                <th class="w-28 text-right">Harga</th>
-                <th class="w-24 text-right">Diskon</th>
-                <th class="w-28 text-right">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(item, i) in detailItems" :key="i">
-                <td>{{ (item.product as { name?: string })?.name || item.name || '-' }}</td>
-                <td>{{ item.quantity }}</td>
-                <td class="text-right">{{ formatRupiah(item.unit_price) }}</td>
-                <td class="text-right">{{ formatRupiah(item.discount) }}</td>
-                <td class="text-right font-medium">{{ formatRupiah(item.subtotal) }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="py-4 text-center text-sm text-slate-500">Memuat item...</p>
-        </div>
-      </div>
-    </BaseModal>
+    <TransactionDetailModal :transaction="detail" @close="detail = null" />
   </div>
 </template>

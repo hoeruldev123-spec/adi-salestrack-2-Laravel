@@ -3,8 +3,13 @@
 namespace App\Services\Forecast;
 
 use App\Enums\ForecastType;
+use App\Enums\Role;
 use App\Enums\TransactionStatus;
+use App\Enums\ValidationStatus;
 use App\Models\ForecastRun;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use App\Models\ForecastSimulation;
@@ -79,6 +84,33 @@ class ForecastResultService
             'warnings' => $run->warnings ?? $report['warnings'],
             'opportunities' => $opportunities,
         ];
+    }
+
+    /**
+     * Daftar hasil prediksi yang boleh dilihat pengguna: Sales hanya yang sudah
+     * dipublikasikan, Manager Sales semua simulasi yang selesai.
+     */
+    public function listFor(User $user, int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->visibleTo($user)
+            ->with(['result', 'publisher:id,name'])
+            ->orderByRaw('published_at IS NULL')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
+    public function findFor(User $user, int $id): ?ForecastRun
+    {
+        return $this->visibleTo($user)->with(['result', 'publisher:id,name'])->find($id);
+    }
+
+    private function visibleTo(User $user): Builder
+    {
+        return ForecastRun::query()
+            ->where('status', 'COMPLETED')
+            ->whereHas('result')
+            ->when(! $user->hasRole(Role::SALES_MANAGER->value), fn ($query) => $query->published());
     }
 
     /**
@@ -297,6 +329,7 @@ class ForecastResultService
             ->join('sales_transactions', 'sales_transactions.id', '=', 'sales_transaction_items.sales_transaction_id')
             ->join('products', 'products.id', '=', 'sales_transaction_items.product_id')
             ->where('sales_transactions.status', TransactionStatus::PAID->value)
+            ->where('sales_transactions.validation_status', ValidationStatus::VALIDATED->value)
             ->whereBetween('sales_transactions.transaction_date', [
                 $run->historicalStart()->toDateString(),
                 $end->toDateString(),

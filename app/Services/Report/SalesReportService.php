@@ -5,7 +5,10 @@ namespace App\Services\Report;
 use App\Enums\OpportunityStatus;
 use App\Models\Opportunity;
 use App\Models\OpportunityLog;
+use App\Models\SalesTransaction;
 use App\Models\User;
+use App\Services\SystemSettingService;
+use App\Support\Csv;
 use App\Support\Periods;
 use App\Support\RoleChecks;
 use Illuminate\Support\Collection;
@@ -13,6 +16,8 @@ use Illuminate\Support\Collection;
 class SalesReportService
 {
     use Periods, RoleChecks;
+
+    public function __construct(private readonly SystemSettingService $settings) {}
 
     public function activity(array $filters, ?User $actor = null): array
     {
@@ -149,44 +154,68 @@ class SalesReportService
         ];
     }
 
-    public function export(array $filters, ?User $actor = null): string
+    /**
+     * Laporan penjualan untuk dicetak: transaksi tervalidasi pada satu periode.
+     * Sales hanya memperoleh transaksinya sendiri.
+     */
+    public function report(array $filters, ?User $actor = null): array
     {
         $filters = $this->filtersFor($filters, $actor);
+        [$start, $end] = $this->resolveRange(
+            $filters['start_date'] ?? null,
+            $filters['end_date'] ?? null,
+            1
+        );
 
-        $report = $this->performance($filters, $actor);
+        $transactions = SalesTransaction::query()
+            ->counted()
+            ->with(['company:id,name', 'user:id,name', 'items.product:id,name'])
+            ->whereBetween('transaction_date', [$start, $end])
+            ->when($filters['sales_id'] ?? null, fn ($query, $id) => $query->where('user_id', $id))
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->get();
 
-        $stream = fopen('php://temp', 'r+');
-        fputcsv($stream, [
-            'sales_id',
-            'sales_name',
-            'sales_email',
-            'total_deals',
-            'won_deals',
-            'lost_deals',
-            'win_rate',
-            'total_revenue',
-            'avg_deal_size',
-        ]);
+        $total = (float) $transactions->sum('total_amount');
 
-        foreach ($report['data'] as $row) {
-            fputcsv($stream, [
-                $row['user']['id'],
-                $row['user']['name'],
-                $row['user']['email'],
-                $row['total_deals'],
-                $row['won_deals'],
-                $row['lost_deals'],
-                $row['win_rate'],
-                $row['total_revenue'],
-                $row['avg_deal_size'],
-            ]);
-        }
+        return [
+            'company' => $this->settings->letterhead(),
+            'period' => [
+                'start_date' => $start,
+                'end_date' => $end,
+            ],
+            'summary' => [
+                'transaction_count' => $transactions->count(),
+                'total_revenue' => round($total, 2),
+                'average' => $transactions->isEmpty() ? 0.0 : round($total / $transactions->count(), 2),
+            ],
+            'by_sales' => $transactions->groupBy('user_id')
+                ->map(fn (Collection $rows) => [
+                    'name' => $rows->first()->user?->name,
+                    'transaction_count' => $rows->count(),
+                    'total_revenue' => round((float) $rows->sum('total_amount'), 2),
+                ])
+                ->sortByDesc('total_revenue')
+                ->values(),
+            'rows' => $transactions->map(fn (SalesTransaction $transaction) => [
+                'transaction_number' => $transaction->transaction_number,
+                'transaction_date' => $transaction->transaction_date->toDateString(),
+                'company' => $transaction->company?->name,
+                'sales' => $transaction->user?->name,
+                'products' => $transaction->items->map(fn ($item) => $item->product?->name)->filter()->unique()->implode(', '),
+                'total_amount' => (float) $transaction->total_amount,
+            ])->values(),
+        ];
+    }
 
-        rewind($stream);
-        $content = stream_get_contents($stream);
-        fclose($stream);
+    public function export(array $filters, ?User $actor = null): string
+    {
+        $report = $this->report($filters, $actor);
 
-        return $content;
+        return Csv::build(
+            ['nomor_transaksi', 'tanggal', 'pelanggan', 'sales', 'produk', 'total'],
+            collect($report['rows'])->map(fn (array $row) => array_values($row))->all()
+        );
     }
 
     private function filtersFor(array $filters, ?User $actor): array

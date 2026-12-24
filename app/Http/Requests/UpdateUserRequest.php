@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Enums\Gender;
 use App\Enums\Role;
 use App\Enums\UserStatus;
-use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,18 +17,11 @@ class UpdateUserRequest extends FormRequest
 
     public function rules(): array
     {
-        // Hanya ADMIN yang boleh mengubah role. Status akun boleh diubah ADMIN,
-        // atau SALES_MANAGER untuk akun SALES lain (mis. menonaktifkan sales
-        // yang keluar). User lain (termasuk saat mengubah datanya sendiri)
-        // tidak boleh mengirim field ini, agar tidak bisa menaikkan hak
-        // aksesnya sendiri.
-        $actor = $this->user();
+        // Role dan status akun hanya boleh diubah Admin. Pengguna lain yang
+        // mengubah datanya sendiri tidak boleh mengirim field ini, agar tidak
+        // bisa menaikkan hak aksesnya sendiri.
         $target = $this->route('user');
-        $isAdmin = $actor?->role?->name === Role::ADMIN->value;
-        $isManagerOnSales = $actor?->role?->name === Role::SALES_MANAGER->value
-            && $target instanceof User
-            && $target->id !== $actor->id
-            && $target->role?->name === Role::SALES->value;
+        $isAdmin = $this->user()?->role?->name === Role::ADMIN->value;
 
         return [
             'gender' => ['sometimes', 'nullable', Rule::in(Gender::values())],
@@ -37,12 +29,11 @@ class UpdateUserRequest extends FormRequest
             'position' => ['sometimes', 'nullable', 'string', 'max:100'],
             'name' => ['sometimes', 'string', 'max:255'],
             'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target)],
-            // Manager tidak boleh mengganti password akun orang lain.
-            'password' => $isManagerOnSales ? ['prohibited'] : ['sometimes', 'string', 'min:8'],
+            'password' => ['sometimes', 'string', 'min:8'],
             'role_id' => $isAdmin
                 ? ['sometimes', 'integer', 'exists:roles,id']
                 : ['prohibited'],
-            'status' => $isAdmin || $isManagerOnSales
+            'status' => $isAdmin
                 ? ['sometimes', Rule::in(UserStatus::values())]
                 : ['prohibited'],
         ];
@@ -53,7 +44,6 @@ class UpdateUserRequest extends FormRequest
         return [
             'role_id.prohibited' => 'Hanya admin yang dapat mengubah role user.',
             'status.prohibited' => 'Anda tidak dapat mengubah status user ini.',
-            'password.prohibited' => 'Sales Manager tidak dapat mengganti password user lain.',
         ];
     }
 }

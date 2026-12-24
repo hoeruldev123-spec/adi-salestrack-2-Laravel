@@ -79,7 +79,7 @@ class OpportunityService
         $items = $data['items'] ?? [];
         unset($data['items']);
 
-        $data['user_id'] = $data['user_id'] ?? $user->id;
+        $data['user_id'] = $user->id;
 
         if (! isset($data['probability'])) {
             $data['probability'] = $this->defaultProbability($data['status'] ?? null, $data['stage'] ?? null);
@@ -325,6 +325,6 @@ class OpportunityService
 
     private function canViewAll(User $user): bool
     {
-        return in_array($user->role?->name, ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'], true);
+        return $user->role?->name === 'SALES_MANAGER';
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'forecast_scope', 'simulation_count', 'confidence_level', 'target_revenue',
     'predicted_revenue', 'best_case', 'worst_case', 'most_likely', 'actual_revenue',
     'mape', 'warnings', 'recommendation_thresholds', 'status', 'started_at',
-    'completed_at', 'created_by', 'use_trend',
+    'completed_at', 'created_by', 'use_trend', 'published_at', 'published_by',
 ])]
 class ForecastRun extends Model
 {
@@ -47,7 +48,24 @@ class ForecastRun extends Model
             'recommendation_thresholds' => 'array',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'published_at' => 'datetime',
         ];
+    }
+
+    /** Hasil prediksi yang sudah disetujui dan dipublikasikan Manager Sales. */
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->whereNotNull('published_at');
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->published_at !== null;
+    }
+
+    public function publisher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'published_by');
     }
 
     protected static function booted(): void

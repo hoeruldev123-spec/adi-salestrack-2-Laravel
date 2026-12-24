@@ -1,14 +1,14 @@
 <script lang="ts">
 export const title = 'Use Case Diagram'
 export const notes = `
-Use case diagram ADI SalesTrack (Gambar 4.2) berisi 10 use case di dalam batas sistem dan tiga aktor: Sales, Manager Sales, dan Admin. Setiap aktor dihubungkan langsung dengan garis asosiasi sesuai hak akses di aplikasi, tanpa pewarisan antar aktor.
+Use case diagram ADI SalesTrack (Gambar 4.2) berisi 18 use case di dalam batas sistem dan tiga aktor: Sales, Manager Sales, dan Admin. Setiap aktor dihubungkan langsung dengan garis asosiasi sesuai hak akses di aplikasi, tanpa pewarisan antar aktor.
 
-Ketiga aktor terhubung ke UC-01 Login.
-Sales: UC-04 Kelola Opportunity, UC-05 Catat Aktivitas Penjualan, UC-06 Catat Transaksi Penjualan, UC-07 Lihat Dashboard & Laporan.
-Manager Sales: UC-02 Kelola Pengguna (khusus akun Sales), UC-03 Kelola Master Data, UC-04, UC-05, UC-07, UC-08 Jalankan Simulasi Monte Carlo, UC-09 Lihat Rekomendasi & What-If, UC-10 Evaluasi Akurasi (MAPE). Manager hanya melihat transaksi, tidak mencatatnya.
-Admin terhubung ke seluruh use case.
+Dipakai ketiga aktor: UC-01 Login dan Logout, UC-07 Lihat Dashboard & Data Penjualan, UC-15 Cetak Laporan.
+Sales: UC-04 Kelola Opportunity, UC-05 Catat Aktivitas Penjualan, UC-06 Kelola Transaksi Penjualan, UC-18 Lihat Hasil Prediksi (hanya yang sudah dipublikasikan).
+Manager Sales: UC-08 Simulasi Monte Carlo, UC-09 Rekomendasi & What-If, UC-10 Evaluasi Akurasi (MAPE), UC-12 Validasi Transaksi, UC-13 Kelola Target Penjualan, UC-14 Publikasi Hasil Prediksi, UC-18 Lihat Hasil Prediksi.
+Admin: UC-02 Kelola Pengguna dan Hak Akses, UC-03 Kelola Master Data, UC-11 Impor Data Historis, UC-16 Monitoring Aktivitas Pengguna, UC-17 Kelola Konfigurasi Sistem.
 
-Rincian tiap use case ada di Tabel 4.1 sampai 4.10.
+Rincian tiap use case ada di Tabel 4.1 sampai 4.18, dan matriks hak akses ada di Tabel 4.19.
 `
 </script>
 
@@ -18,14 +18,14 @@ import DiagramView from '../components/DiagramView.vue'
 import useCase from '../diagrams/useCase'
 
 const access = [
-  { actor: 'Sales', ucs: 'UC-01, 04, 05, 06, 07', n: 5 },
-  { actor: 'Manager Sales', ucs: 'Semua kecuali UC-06', n: 9 },
-  { actor: 'Admin', ucs: 'UC-01 s.d. UC-10', n: 10 },
+  { actor: 'Sales', ucs: 'UC-01, 04, 05, 06, 07, 15, 18', n: 7 },
+  { actor: 'Manager Sales', ucs: 'UC-01, 07, 08, 09, 10, 12, 13, 14, 15, 18', n: 10 },
+  { actor: 'Admin', ucs: 'UC-01, 02, 03, 07, 11, 15, 16, 17', n: 8 },
 ]
 </script>
 
 <template>
-  <SlideFrame kicker="Perancangan · Pemodelan Perangkat Lunak" title="Use Case Diagram" subtitle="10 use case · 3 aktor (Sales, Manager Sales, Admin) · asosiasi langsung sesuai hak akses">
+  <SlideFrame kicker="Perancangan · Pemodelan Perangkat Lunak" title="Use Case Diagram" subtitle="18 use case · 3 aktor (Sales, Manager Sales, Admin) · asosiasi langsung sesuai hak akses">
     <div class="flex h-full min-h-0 flex-col gap-5 md:flex-row">
       <div class="rv-zoom min-h-[22rem] flex-1 md:min-h-0" style="--d: 2">
         <DiagramView :diagram="useCase" fit="contain" edges-below />
@@ -38,7 +38,7 @@ const access = [
           </div>
           <p class="mt-1 text-sm text-slate-500">{{ a.ucs }}</p>
         </div>
-        <p class="rv text-xs leading-relaxed text-slate-400" style="--d: 7">Gambar 4.2 · rincian pada Tabel 4.1 – 4.10</p>
+        <p class="rv text-xs leading-relaxed text-slate-400" style="--d: 7">Gambar 4.2 · rincian pada Tabel 4.1 – 4.19</p>
       </div>
     </div>
   </SlideFrame>

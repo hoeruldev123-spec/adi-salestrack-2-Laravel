@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { rolesApi } from '@/api/roles'
 import { useFormat } from '@/composables/useFormat'
+import { ROLE_LABELS } from '@/constants'
 import Skeleton from '@/components/common/Skeleton.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { Shield } from 'lucide-vue-next'
@@ -45,7 +46,7 @@ onMounted(load)
             <td>
               <div class="flex items-center gap-2">
                 <Shield class="h-4 w-4 text-primary-500" />
-                <span class="font-medium">{{ r.name }}</span>
+                <span class="font-medium">{{ ROLE_LABELS[r.name] ?? r.name }}</span>
               </div>
             </td>
             <td>{{ r.description || '-' }}</td>

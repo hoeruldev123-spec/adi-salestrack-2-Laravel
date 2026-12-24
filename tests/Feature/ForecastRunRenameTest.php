@@ -53,12 +53,12 @@ class ForecastRunRenameTest extends TestCase
         $this->assertSame('2027-01-01', $run->forecastStart()->toDateString());
     }
 
-    public function test_sales_and_management_cannot_rename(): void
+    public function test_sales_and_admin_cannot_rename(): void
     {
         $manager = $this->actor(Role::SALES_MANAGER->value);
         $run = $this->makeRun($manager->id);
 
-        foreach ([Role::SALES->value, Role::MANAGEMENT->value] as $role) {
+        foreach ([Role::SALES->value, Role::ADMIN->value] as $role) {
             $this->actingAs($this->actor($role), 'sanctum')
                 ->patchJson("/api/v1/forecasting/{$run->id}", ['forecast_name' => 'X'])
                 ->assertForbidden();

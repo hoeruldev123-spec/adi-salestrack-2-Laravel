@@ -3,7 +3,7 @@
  * Bingkai tiruan aplikasi ADI SalesTrack (browser + sidebar slate-900) untuk tampilan
  * aplikasi dalam HTML, tanpa screenshot.
  */
-import { BarChart3, Briefcase, CalendarDays, Database, LayoutGrid, Lightbulb, LineChart, Receipt, Sparkles } from 'lucide-vue-next'
+import { BadgeCheck, BarChart3, Briefcase, CalendarDays, Flag, LayoutGrid, Lightbulb, LineChart, Megaphone, Printer, Receipt, Sparkles } from 'lucide-vue-next'
 import { identity } from '../data'
 
 defineProps<{ active: string; path: string; title: string }>()
@@ -14,10 +14,13 @@ const menu = [
   { key: 'activity', label: 'Activity', icon: CalendarDays },
   { key: 'transaction', label: 'Transaksi', icon: Receipt },
   { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { key: 'validation', label: 'Validasi Transaksi', icon: BadgeCheck },
+  { key: 'target', label: 'Target Penjualan', icon: Flag },
   { key: 'forecast', label: 'Forecast', icon: LineChart },
   { key: 'simulation', label: 'Hasil Simulasi', icon: Sparkles },
   { key: 'reco', label: 'Rekomendasi', icon: Lightbulb },
-  { key: 'master', label: 'Master Data', icon: Database },
+  { key: 'published', label: 'Hasil Prediksi', icon: Megaphone },
+  { key: 'report', label: 'Laporan', icon: Printer },
 ]
 </script>
 
@@ -33,14 +36,14 @@ const menu = [
     </div>
     <div class="flex min-h-0 flex-1">
       <aside class="hidden w-[10.5rem] shrink-0 flex-col bg-slate-900 p-2.5 sm:flex">
-        <div class="mb-3 flex items-center gap-2 px-1.5 py-1">
+        <div class="mb-1.5 flex items-center gap-2 px-1.5 py-1">
           <img src="/favicon.svg" alt="" class="h-6 w-6 rounded-md" />
           <span class="truncate text-[0.75rem] font-semibold text-white">ADI SalesTrack</span>
         </div>
         <div
           v-for="m in menu"
           :key="m.key"
-          class="mb-0.5 flex items-center gap-2 rounded-md px-2 py-1.5 text-[0.68rem] font-medium"
+          class="flex items-center gap-2 rounded-md px-2 py-1 text-[0.68rem] font-medium"
           :class="m.key === active ? 'bg-primary-600 text-white' : 'text-slate-400'"
         >
           <component :is="m.icon" class="h-3.5 w-3.5 shrink-0" />

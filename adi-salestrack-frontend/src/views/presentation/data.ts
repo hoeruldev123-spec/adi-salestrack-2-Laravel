@@ -60,7 +60,7 @@ export const forecast2027 = {
   targetProbability: 71.31,
 }
 
-/** Backtest tahunan (Tabel 4.13): P50 dibandingkan realisasi, miliar Rupiah. */
+/** Backtest tahunan (Tabel 4.29): P50 dibandingkan realisasi, miliar Rupiah. */
 export const backtest = [
   { year: '2022', actual: 9.43, plain: 7.04, trend: 6.77, errPlain: 25.32, errTrend: 28.18 },
   { year: '2023', actual: 10.13, plain: 8.19, trend: 10.86, errPlain: 19.16, errTrend: 7.23 },
@@ -107,7 +107,7 @@ export const palette = {
 /**
  * Pendapatan bulanan (juta Rupiah) Jan 2020 – Sep 2025 = 69 titik data (bulan tanpa transaksi = 0).
  * Dihitung dari database/data/sales_pipeline.json (deal Closed Won / PO Released, tanggal closing).
- * Nilai 2020–2023 sama persis dengan Tabel 4.12 laporan.
+ * Nilai 2020–2023 sama persis dengan Tabel 4.21 laporan.
  */
 const monthlyRaw: Record<string, number> = {
   '2020-01': 450, '2020-02': 750, '2020-03': 1100, '2020-04': 750, '2020-05': 400, '2020-06': 1600,
@@ -136,13 +136,13 @@ export const monthlyRevenue: { month: string; value: number }[] = (() => {
 })()
 
 /**
- * Perhitungan manual Monte Carlo (laporan 4.3.1, Tabel 4.12–4.18):
+ * Perhitungan manual Monte Carlo (laporan 4.3.1, Tabel 4.21–4.27):
  * data latih Jan 2020 – Des 2023 (48 bulan), prediksi 2024. Nilai dalam juta Rupiah.
  */
 export const manualCalc = {
   trainFrom: '2020-01',
   trainTo: '2023-12',
-  /** 12 bilangan acak iterasi ke-1 (Tabel 4.14), sama dengan yang dibangkitkan aplikasi (mt_rand, seed 20282). */
+  /** 12 bilangan acak iterasi ke-1 (Tabel 4.23), sama dengan yang dibangkitkan aplikasi (mt_rand, seed 20282). */
   r1: [0.1517, 0.9746, 0.9543, 0.0164, 0.7341, 0.5805, 0.7162, 0.676, 0.65, 0.7171, 0.0045, 0.5016],
   iterations: [
     { no: 1, classes: '1-7-7-1-3-3-3-3-3-3-1-3', total: 9520 },
@@ -157,7 +157,7 @@ export const manualCalc = {
   trend: { a: 498.1483, b: 8.5518, iter1: 14505.53, p50: 11611.398123, ape2024: 4.21 },
 }
 
-/** Tabel 4.18: validasi perhitungan manual terhadap keluaran aplikasi. */
+/** Tabel 4.27: validasi perhitungan manual terhadap keluaran aplikasi. */
 export const manualValidation = [
   { k: 'Lebar kelas tanpa tren (Rp juta)', manual: '297,50', app: '297,50', note: 'Sama' },
   { k: 'Total iterasi ke-1 tanpa tren', manual: '9.520,00', app: '9.520,00', note: 'Sama' },
@@ -173,7 +173,7 @@ export const manualValidation = [
   { k: 'MAPE dengan tren', manual: '18,72%', app: '18,72%', note: 'Sama' },
 ]
 
-/** UAT (Tabel 4.21–4.22): 1 Manager Sales + 5 Sales, skala Likert 1–5. */
+/** UAT (Tabel 4.30–4.31): 1 Manager Sales + 5 Sales, skala Likert 1–5. */
 export const uat = {
   respondents: 6,
   formula: 'P = (Skor Aktual / Skor Maksimum) × 100%',

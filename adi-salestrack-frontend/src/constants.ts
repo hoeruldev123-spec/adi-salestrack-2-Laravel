@@ -41,8 +41,14 @@ export const RECOMMENDATION_TYPES = [
   'LOW_POTENTIAL',
 ] as const
 
-export const ROLES = ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'] as const
+export const ROLES = ['ADMIN', 'SALES', 'SALES_MANAGER'] as const
 export type Role = (typeof ROLES)[number]
+
+export const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Admin',
+  SALES: 'Sales',
+  SALES_MANAGER: 'Manager Sales',
+}
 
 export const STAGE_PROBABILITY: Record<string, number> = {
   LEAD: 10,
@@ -71,6 +77,12 @@ export const OPPORTUNITY_SOURCES = [
 ] as const
 
 export const TRANSACTION_STATUSES = ['PAID', 'UNPAID', 'CANCELLED', 'REFUNDED'] as const
+
+export const VALIDATION_OPTIONS = [
+  { value: 'PENDING', label: 'Menunggu Validasi' },
+  { value: 'VALIDATED', label: 'Tervalidasi' },
+  { value: 'REJECTED', label: 'Ditolak' },
+]
 
 export const STAGE_BADGE_COLORS: Record<string, string> = {
   LEAD: 'bg-slate-100 text-slate-700',
@@ -117,7 +129,8 @@ export const STAGE_BADGE_COLORS: Record<string, string> = {
   MONTHLY: 'bg-blue-100 text-blue-700',
   YEARLY: 'bg-indigo-100 text-indigo-700',
   SALES_MANAGER: 'bg-purple-100 text-purple-700',
-  MANAGEMENT: 'bg-amber-100 text-amber-700',
+  VALIDATED: 'bg-emerald-100 text-emerald-700',
+  REJECTED: 'bg-red-100 text-red-700',
 }
 
 export function badgeColor(value: string | null | undefined): string {

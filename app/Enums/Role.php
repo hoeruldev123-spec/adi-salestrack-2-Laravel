@@ -7,15 +7,13 @@ enum Role: string
     case ADMIN = 'ADMIN';
     case SALES = 'SALES';
     case SALES_MANAGER = 'SALES_MANAGER';
-    case MANAGEMENT = 'MANAGEMENT';
 
     public function label(): string
     {
         return match ($this) {
-            self::ADMIN => 'Administrator',
+            self::ADMIN => 'Admin',
             self::SALES => 'Sales',
-            self::SALES_MANAGER => 'Sales Manager',
-            self::MANAGEMENT => 'Management',
+            self::SALES_MANAGER => 'Manager Sales',
         };
     }
 

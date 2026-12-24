@@ -11,7 +11,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
-const { canManageMaster, canDeleteMaster } = usePermissions()
+const { canManageMaster } = usePermissions()
 
 const products = ref<Product[]>([])
 const selectedProductId = ref<number | null>(null)
@@ -136,7 +136,7 @@ onMounted(async () => {
         action-label="Tambah Spesifikasi"
         :show-view="false"
         :show-edit="canManageMaster"
-        :show-delete="canDeleteMaster"
+        :show-delete="canManageMaster"
         empty-title="Belum ada spesifikasi"
         empty-subtitle="Pilih produk lalu tambahkan spesifikasi teknis"
         @action="openCreate"

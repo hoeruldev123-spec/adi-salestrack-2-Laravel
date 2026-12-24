@@ -162,7 +162,6 @@ const histConfig = computed(() => {
               <div class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[0.65rem] text-slate-400">Cari judul/klien...</div>
               <span class="rounded-md border border-slate-300 bg-white px-2 py-1 text-[0.65rem] text-slate-600">Semua Stage ▾</span>
               <span class="rounded-md border border-slate-300 bg-white px-2 py-1 text-[0.65rem] text-slate-600">Status: Open ▾</span>
-              <span class="rounded-md bg-primary-600 px-2 py-1 text-[0.65rem] font-medium text-white">+ Buat Opportunity</span>
             </div>
             <table class="w-full text-[0.65rem]">
               <thead class="bg-slate-50 text-left font-semibold uppercase tracking-wide text-slate-500">

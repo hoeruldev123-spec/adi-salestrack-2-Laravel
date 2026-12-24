@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LogsUserActivity;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class PriceList extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsUserActivity;
+
+    protected string $activityModule = 'Daftar Harga';
+
+    public function activityLabel(): string
+    {
+        return (string) ($this->product?->name ?? '#'.$this->id);
+    }
 
     protected function casts(): array
     {

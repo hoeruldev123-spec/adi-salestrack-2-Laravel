@@ -11,7 +11,7 @@ const props = withDefaults(
 )
 
 const cls = computed(() => [
-  'inline-flex items-center rounded-full font-medium capitalize',
+  'inline-flex items-center whitespace-nowrap rounded-full font-medium capitalize',
   badgeColor(props.value),
   props.size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs',
 ])

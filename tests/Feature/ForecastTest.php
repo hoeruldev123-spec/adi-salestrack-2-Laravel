@@ -125,6 +125,7 @@ class ForecastTest extends TestCase
             'transaction_number' => 'STX-TEST-001',
             'total_amount' => 500000000,
             'status' => 'PAID',
+            'validation_status' => 'VALIDATED',
         ]);
         SalesTransactionItem::create([
             'sales_transaction_id' => $transaction->id,

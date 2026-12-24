@@ -95,15 +95,15 @@ class SalesPerformanceTest extends TestCase
         $this->getJson('/api/v1/sales-performance/team-summary')->assertUnauthorized();
     }
 
-    public function test_bod_can_access_performance_endpoints(): void
+    public function test_admin_can_access_performance_endpoints(): void
     {
-        $bod = $this->actor(Role::MANAGEMENT->value);
+        $admin = $this->actor(Role::ADMIN->value);
 
-        $this->actingAs($bod, 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->getJson('/api/v1/sales-performance/leaderboard')
             ->assertOk();
 
-        $this->actingAs($bod, 'sanctum')
+        $this->actingAs($admin, 'sanctum')
             ->getJson('/api/v1/sales-performance/team-summary')
             ->assertOk();
     }

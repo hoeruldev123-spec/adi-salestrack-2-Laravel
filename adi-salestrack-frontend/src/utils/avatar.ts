@@ -16,7 +16,6 @@ export function genderLabel(value?: string | null): string {
  * Pengelompokan berdasarkan awalan nama file:
  *   admin-*          -> ADMIN
  *   manager-sales-*  -> SALES_MANAGER
- *   management-*     -> MANAGEMENT (belum ada; sementara memakai inisial)
  *   sales-pria-*     -> SALES laki-laki
  *   sales-wanita-*   -> SALES perempuan
  * Untuk menambah foto cukup taruh file baru dengan awalan di atas.
@@ -38,7 +37,6 @@ const byPrefix = (prefix: string) =>
 export const AVATAR_FILES = {
   ADMIN: byPrefix('admin-'),
   SALES_MANAGER: byPrefix('manager-sales-'),
-  MANAGEMENT: byPrefix('management-'),
   SALES_MALE: byPrefix('sales-pria-'),
   SALES_FEMALE: byPrefix('sales-wanita-'),
 } as const
@@ -60,8 +58,6 @@ export function avatarOptions(role: unknown, gender?: string | null): readonly s
       return AVATAR_FILES.ADMIN
     case 'SALES_MANAGER':
       return AVATAR_FILES.SALES_MANAGER
-    case 'MANAGEMENT':
-      return AVATAR_FILES.MANAGEMENT
     case 'SALES':
       if (gender === 'MALE') return AVATAR_FILES.SALES_MALE
       if (gender === 'FEMALE') return AVATAR_FILES.SALES_FEMALE

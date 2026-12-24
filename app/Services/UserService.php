@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Http\Controllers\Api\V1\AvatarController;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\DeletionGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
@@ -44,6 +45,11 @@ class UserService
 
     public function delete(User $user): void
     {
+        DeletionGuard::ensureUnused($user->id, [
+            ['opportunities', 'user_id', 'opportunity'],
+            ['sales_transactions', 'user_id', 'transaksi'],
+        ], 'Pengguna');
+
         $upload = $user->avatar_upload;
         $user->delete();
 

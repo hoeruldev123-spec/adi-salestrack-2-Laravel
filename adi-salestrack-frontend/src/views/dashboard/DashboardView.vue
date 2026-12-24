@@ -19,6 +19,7 @@ import PeriodFilter from '@/components/common/PeriodFilter.vue'
 import { periodLabel, periodParams, isAllPeriod } from '@/utils/period'
 import { usePeriodFilter } from '@/composables/usePeriodFilter'
 import BaseChart from '@/components/charts/BaseChart.vue'
+import AchievementBar from '@/components/analytics/AchievementBar.vue'
 import KpiCard from '@/components/analytics/KpiCard.vue'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import type { DashboardData } from '@/api/analytics'
@@ -28,6 +29,9 @@ const { formatRupiah, formatRupiahCompact, formatPercent } = useFormat()
 const ui = useUiStore()
 const router = useRouter()
 const auth = useAuthStore()
+
+const showForecast = computed(() => auth.canAccess('published_forecasts'))
+const showOpportunities = computed(() => auth.canAccess('opportunities'))
 
 const period = usePeriodFilter()
 const loading = ref(true)
@@ -173,10 +177,24 @@ onMounted(load)
       <KpiCard title="Won Revenue" :value="formatRupiahCompact(data?.won_revenue)" :exact="formatRupiah(data?.won_revenue)" :loading="loading" :icon="Trophy" color="cyan" />
       <KpiCard title="Win Rate" :value="formatPercent(data?.win_rate)" :loading="loading" :icon="Percent" color="purple" />
     </div>
-    <div class="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4" :class="showForecast ? 'min-[420px]:grid-cols-2 lg:grid-cols-3' : ''">
       <KpiCard title="Average Deal Size" :value="formatRupiahCompact(data?.average_deal_size)" :exact="formatRupiah(data?.average_deal_size)" :loading="loading" :icon="Briefcase" color="blue" />
-      <KpiCard title="Forecast Revenue" :value="formatRupiahCompact(data?.forecast_revenue)" :exact="formatRupiah(data?.forecast_revenue)" :loading="loading" :icon="TrendingUp" color="amber" />
-      <KpiCard title="Target Probability" :value="formatPercent(data?.target_probability)" :loading="loading" :icon="Target" color="indigo" />
+      <KpiCard v-if="showForecast" title="Forecast Revenue" :value="formatRupiahCompact(data?.forecast_revenue)" :exact="formatRupiah(data?.forecast_revenue)" :loading="loading" :icon="TrendingUp" color="amber" />
+      <KpiCard v-if="showForecast" title="Target Probability" :value="formatPercent(data?.target_probability)" :loading="loading" :icon="Target" color="indigo" />
+    </div>
+
+    <div v-if="data?.sales_target" class="card p-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="text-sm font-semibold text-slate-800">
+          {{ auth.isSales ? 'Target dan Realisasi Anda' : 'Target dan Realisasi Tim' }} · {{ periodLabel(period) }}
+        </h3>
+        <p class="text-sm tabular-nums text-slate-600">
+          <span :title="formatRupiah(data.sales_target.realization)">{{ formatRupiahCompact(data.sales_target.realization) }}</span>
+          dari
+          <span :title="formatRupiah(data.sales_target.target)">{{ formatRupiahCompact(data.sales_target.target) }}</span>
+        </p>
+      </div>
+      <AchievementBar class="mt-3" :value="data.sales_target.achievement" />
     </div>
 
     <div class="card p-5">
@@ -221,8 +239,8 @@ onMounted(load)
       </div>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-      <div class="card">
+    <div class="grid gap-4" :class="showOpportunities ? 'lg:grid-cols-2' : ''">
+      <div v-if="showOpportunities" class="card">
         <div class="card-header">
           <h3 class="text-sm font-semibold text-slate-800">Opportunity Terbaru</h3>
           <button class="btn-ghost btn-sm" @click="router.push('/opportunities')">Lihat semua</button>

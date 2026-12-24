@@ -36,7 +36,6 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => roleName.value === 'ADMIN')
   const isSales = computed(() => roleName.value === 'SALES')
   const isSalesManager = computed(() => roleName.value === 'SALES_MANAGER')
-  const isManagement = computed(() => roleName.value === 'MANAGEMENT')
 
   function setSession(res: LoginResponse, remember = false) {
     token.value = res.token
@@ -88,20 +87,27 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function canAccess(menu: string): boolean {
+    // Sesuai matriks hak akses tiga role (Tabel 4.19 pada laporan).
     const matrix: Record<string, Role[]> = {
-      dashboard: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-      // SALES melihat grup Master Data hanya untuk menu Companies.
-      master: ['ADMIN', 'SALES_MANAGER', 'SALES'],
-      catalog: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-      opportunities: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-      activities: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-      transactions: ['ADMIN', 'SALES', 'SALES_MANAGER', 'MANAGEMENT'],
-      analytics: ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT', 'SALES'],
-      forecast: ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'],
-      simulation_results: ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'],
-      recommendations: ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'],
-      scenario: ['ADMIN', 'SALES_MANAGER'],
-      evaluation: ['ADMIN', 'SALES_MANAGER', 'MANAGEMENT'],
+      dashboard: ['ADMIN', 'SALES', 'SALES_MANAGER'],
+      master: ['ADMIN'],
+      catalog: ['ADMIN', 'SALES', 'SALES_MANAGER'],
+      opportunities: ['SALES', 'SALES_MANAGER'],
+      activities: ['SALES', 'SALES_MANAGER'],
+      transactions: ['ADMIN', 'SALES', 'SALES_MANAGER'],
+      transaction_validation: ['SALES_MANAGER'],
+      sales_targets: ['SALES_MANAGER'],
+      sales_imports: ['ADMIN'],
+      analytics: ['ADMIN', 'SALES', 'SALES_MANAGER'],
+      forecast: ['SALES_MANAGER'],
+      simulation_results: ['SALES_MANAGER'],
+      recommendations: ['SALES_MANAGER'],
+      scenario: ['SALES_MANAGER'],
+      evaluation: ['SALES_MANAGER'],
+      published_forecasts: ['SALES', 'SALES_MANAGER'],
+      reports: ['ADMIN', 'SALES', 'SALES_MANAGER'],
+      activity_logs: ['ADMIN'],
+      settings: ['ADMIN'],
     }
     return (matrix[menu] ?? []).includes(roleName.value as Role)
   }
@@ -114,7 +120,6 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     isSales,
     isSalesManager,
-    isManagement,
     login,
     logout,
     fetchMe,

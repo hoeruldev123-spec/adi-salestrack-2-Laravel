@@ -74,12 +74,15 @@ class SalesProfileTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_manager_can_update_sales_profile(): void
+    public function test_only_admin_can_update_sales_profile(): void
     {
-        $manager = $this->actor(Role::SALES_MANAGER->value);
         $sales = $this->actor(Role::SALES->value);
 
-        $this->actingAs($manager, 'sanctum')
+        $this->actingAs($this->actor(Role::SALES_MANAGER->value), 'sanctum')
+            ->putJson("/api/v1/sales-profiles/{$sales->id}", ['name' => 'X', 'email' => 'x@sales.test'])
+            ->assertForbidden();
+
+        $this->actingAs($this->actor(Role::ADMIN->value), 'sanctum')
             ->putJson("/api/v1/sales-profiles/{$sales->id}", [
                 'name' => 'Renamed Sales',
                 'email' => 'renamed@sales.test',

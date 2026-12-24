@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\ValidationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSalesTransactionRequest;
 use App\Http\Requests\UpdateSalesTransactionRequest;
+use App\Http\Requests\ValidateTransactionsRequest;
 use App\Http\Resources\Sales\SalesTransactionItemResource;
 use App\Http\Resources\Sales\SalesTransactionResource;
 use App\Models\SalesTransaction;
@@ -22,7 +24,7 @@ class SalesTransactionController extends Controller
     public function index(Request $request)
     {
         $transactions = $this->transactionService->paginate(
-            $request->only(['company_id', 'user_id', 'sales_id', 'principal_id', 'status', 'year', 'from', 'to', 'search', 'per_page']),
+            $request->only(['company_id', 'user_id', 'sales_id', 'principal_id', 'status', 'validation_status', 'year', 'from', 'to', 'search', 'per_page']),
             $request->user()
         );
 
@@ -36,7 +38,7 @@ class SalesTransactionController extends Controller
     {
         return ApiResponse::success(
             new SalesTransactionResource(
-                $transaction->load(['opportunity', 'company', 'user', 'items.product'])
+                $transaction->load(['opportunity', 'company', 'user', 'validator', 'items.product'])
             ),
             'Transaction retrieved successfully'
         );
@@ -48,7 +50,7 @@ class SalesTransactionController extends Controller
 
         return ApiResponse::created(
             new SalesTransactionResource(
-                $transaction->load(['opportunity', 'company', 'user', 'items.product'])
+                $transaction->load(['opportunity', 'company', 'user', 'validator', 'items.product'])
             ),
             'Transaction created successfully'
         );
@@ -60,17 +62,34 @@ class SalesTransactionController extends Controller
 
         return ApiResponse::success(
             new SalesTransactionResource(
-                $transaction->load(['opportunity', 'company', 'user', 'items.product'])
+                $transaction->load(['opportunity', 'company', 'user', 'validator', 'items.product'])
             ),
             'Transaction updated successfully'
         );
     }
 
-    public function destroy(SalesTransaction $transaction)
+    public function destroy(Request $request, SalesTransaction $transaction)
     {
-        $this->transactionService->destroy($transaction);
+        $this->transactionService->destroy($transaction, $request->user());
 
         return ApiResponse::success(null, 'Transaction deleted successfully');
+    }
+
+    /**
+     * Validasi satu atau beberapa transaksi oleh Manager Sales.
+     */
+    public function validateMany(ValidateTransactionsRequest $request)
+    {
+        $this->authorize('validate', SalesTransaction::class);
+
+        $result = $this->transactionService->validateMany(
+            $request->validated('ids'),
+            ValidationStatus::from($request->validated('decision')),
+            $request->validated('reason'),
+            $request->user()
+        );
+
+        return ApiResponse::success($result, "{$result['processed']} transaksi berhasil diproses");
     }
 
     public function items(SalesTransaction $transaction)

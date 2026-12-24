@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LogsUserActivity;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,7 +18,9 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, LogsUserActivity;
+
+    protected string $activityModule = 'Pengguna';
 
     protected function casts(): array
     {
@@ -40,6 +43,11 @@ class User extends Authenticatable
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class);
+    }
+
+    public function salesTargets(): HasMany
+    {
+        return $this->hasMany(SalesTarget::class);
     }
 
     public function salesTransactions(): HasMany

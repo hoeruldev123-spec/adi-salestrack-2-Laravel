@@ -6,7 +6,7 @@ export const notes = `
 Kesimpulan menjawab keempat rumusan masalah:
 
 1. Monte Carlo klasik berhasil diterapkan pada data historis 2020–2025: distribusi frekuensi, probabilitas, kumulatif, interval bilangan acak, dan 10.000 iterasi menghasilkan estimasi per produk, per jasa, dan total. Komponen tren menyesuaikan pola pendapatan yang tumbuh.
-2. ADI SalesTrack berhasil dibangun sebagai sistem web (Laravel + Vue) yang mengelola data penjualan dan menampilkan hasil prediksi; 12 skenario Black Box Testing valid dan UAT dengan 6 pengguna menghasilkan 89,5% (Sangat Baik).
+2. ADI SalesTrack berhasil dibangun sebagai sistem web (Laravel + Vue) yang mengelola data penjualan dan menampilkan hasil prediksi; 21 skenario Black Box Testing valid dan UAT dengan 6 pengguna menghasilkan 89,5% (Sangat Baik).
 3. Backtest tahunan memberi MAPE 18,72% dengan tren (akurasi 81,28%, kategori baik) dan 21,00% tanpa tren (kategori cukup).
 4. Proyeksi 2027 (P10 Rp 10,02 M, P50 Rp 13,63 M, P90 Rp 17,42 M) dan estimasi produk/jasa dapat dipakai manajemen untuk menyusun target, anggaran, stok, dan strategi penjualan.
 `
@@ -43,7 +43,7 @@ const tabs = [
           <p class="text-[1.3rem] font-semibold leading-relaxed text-slate-900">
             ADI SalesTrack berhasil dirancang dan dibangun sebagai sistem berbasis web (Laravel REST API + Vue 3) yang mengelola data penjualan secara terpusat dan menampilkan hasil prediksi.
           </p>
-          <p class="mt-4 text-[1.05rem] leading-relaxed text-slate-600">12 dari 12 skenario Black Box Testing berstatus valid, termasuk hak akses per role dan simulasi Monte Carlo. UAT oleh 1 Manager Sales dan 5 Sales menghasilkan rata-rata 89,5% (Sangat Baik).</p>
+          <p class="mt-4 text-[1.05rem] leading-relaxed text-slate-600">21 dari 21 skenario Black Box Testing berstatus valid, termasuk hak akses per role dan simulasi Monte Carlo. UAT oleh 1 Manager Sales dan 5 Sales menghasilkan rata-rata 89,5% (Sangat Baik).</p>
         </div>
       </template>
       <template #rm3>

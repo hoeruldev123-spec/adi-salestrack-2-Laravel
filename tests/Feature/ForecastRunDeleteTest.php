@@ -69,23 +69,11 @@ class ForecastRunDeleteTest extends TestCase
         $this->assertDatabaseMissing('forecast_runs', ['id' => $run->id]);
     }
 
-    public function test_admin_can_delete_forecast_run_via_forecasting_endpoint(): void
-    {
-        $admin = $this->userWithRole(Role::ADMIN);
-        $run = $this->makeRun($admin);
-
-        $this->actingAs($admin, 'sanctum')
-            ->deleteJson("/api/v1/forecasting/{$run->id}")
-            ->assertOk();
-
-        $this->assertDatabaseMissing('forecast_runs', ['id' => $run->id]);
-    }
-
-    public function test_management_and_sales_cannot_delete_forecast_run(): void
+    public function test_admin_and_sales_cannot_delete_forecast_run(): void
     {
         $run = $this->makeRun($this->userWithRole(Role::SALES_MANAGER));
 
-        foreach ([Role::MANAGEMENT, Role::SALES] as $role) {
+        foreach ([Role::ADMIN, Role::SALES] as $role) {
             $this->actingAs($this->userWithRole($role), 'sanctum')
                 ->deleteJson("/api/v1/forecasting/{$run->id}")
                 ->assertForbidden();

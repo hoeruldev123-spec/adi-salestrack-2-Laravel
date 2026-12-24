@@ -3,7 +3,7 @@ export const title = 'Batasan Penelitian'
 export const notes = `
 Batasan penelitian (BAB I 1.4):
 
-Objek: ADI SalesTrack di PT All Data International. Pengguna: tim sales dan manager sales.
+Objek: ADI SalesTrack di PT All Data International. Pengguna: Admin, tim Sales, dan Manager Sales.
 Data: data simulasi (dummy) yang merepresentasikan data historis penjualan dan sales opportunity 2020–2025, karena data asli perusahaan bersifat rahasia. Strukturnya mengikuti data perusahaan.
 Perangkat lunak: aplikasi web, PHP/Laravel di backend, JavaScript di frontend, MySQL.
 Metode: Monte Carlo pada variabel pendapatan/nilai transaksi, status, progres, dan probabilitas. Evaluasi dengan Black Box Testing dan MAPE.
@@ -37,8 +37,8 @@ const tabs = [
   <SlideFrame kicker="Pendahuluan · 1.4" title="Batasan Penelitian">
     <SlideTabs :tabs="tabs" class="h-full">
       <template #objek>
-        <div class="grid gap-5 md:grid-cols-3">
-          <div class="rv md:col-span-1 rounded-2xl bg-white p-6 ring-1 ring-slate-200">
+        <div class="grid gap-5 md:grid-cols-2">
+          <div class="rv rounded-2xl bg-white p-6 ring-1 ring-slate-200">
             <Building2 class="h-8 w-8 text-primary-600" />
             <p class="mt-3 text-lg font-bold text-slate-900">PT All Data International</p>
             <p class="mt-1 text-slate-500">Objek: sistem manajemen penjualan berbasis web <b>ADI SalesTrack</b>.</p>
@@ -49,7 +49,11 @@ const tabs = [
           </div>
           <div class="rv rounded-2xl bg-white p-6 ring-1 ring-slate-200" style="--d: 3">
             <p class="text-sm font-bold uppercase tracking-wider text-primary-600">Manager Sales</p>
-            <p class="mt-2 text-slate-600">Memantau kinerja, mengevaluasi opportunity, dan mengakses hasil prediksi.</p>
+            <p class="mt-2 text-slate-600">Memvalidasi transaksi, menetapkan target, menjalankan prediksi, dan mempublikasikan hasilnya.</p>
+          </div>
+          <div class="rv rounded-2xl bg-white p-6 ring-1 ring-slate-200" style="--d: 4">
+            <p class="text-sm font-bold uppercase tracking-wider text-primary-600">Admin</p>
+            <p class="mt-2 text-slate-600">Mengelola pengguna, master data, impor data historis, dan konfigurasi sistem.</p>
           </div>
         </div>
       </template>

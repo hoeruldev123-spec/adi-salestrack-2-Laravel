@@ -23,6 +23,12 @@ export interface TopSales {
   win_rate: number
 }
 
+export interface SalesTargetSummary {
+  target: number
+  realization: number
+  achievement: number
+}
+
 export interface DashboardData {
   total_revenue: number
   total_pipeline: number
@@ -34,6 +40,7 @@ export interface DashboardData {
   monthly_revenue?: Array<{ month: string; period: string; revenue: number }>
   pipeline_by_stage?: Array<{ stage: string; value: number; count: number }>
   recent_opportunities?: RecentOpportunity[]
+  sales_target?: SalesTargetSummary | null
   top_sales?: TopSales[]
   deal_status?: DealStatus
 }
@@ -90,6 +97,7 @@ interface RawDashboard {
   transaction_count: number
   forecast_revenue?: number | null
   target_probability?: number | null
+  sales_target?: SalesTargetSummary | null
 }
 
 interface RawRevenue {
@@ -183,25 +191,10 @@ export const analyticsApi = {
     ])
     let recent: Opportunity[] = []
     try {
-      recent = (await opportunitiesApi.list({ per_page: 5, sort_by: 'created_at', sort_dir: 'desc' })).data
+      // Admin tidak memiliki akses ke opportunity.
+      if (useAuthStore().canAccess('opportunities')) recent = (await opportunitiesApi.list({ per_page: 5, sort_by: 'created_at', sort_dir: 'desc' })).data
     } catch {
       // recent opportunities are optional
-    }
-    let latestForecast: { mean?: number; target_probability?: number } | null = null
-    const auth = useAuthStore()
-    if (dash.forecast_revenue === undefined && auth.canAccess('forecast')) {
-      try {
-        const runs = await apiGet<any>('/forecast-runs', {
-          params: { per_page: 1, status: 'COMPLETED' },
-          silent: true,
-        })
-        const list = Array.isArray(runs) ? runs : runs?.data
-        if (list && list.length > 0 && list[0].result) {
-          latestForecast = list[0].result
-        }
-      } catch {
-        // forecast is optional
-      }
     }
     return {
       total_revenue: dash.total_revenue,
@@ -209,8 +202,9 @@ export const analyticsApi = {
       won_revenue: dash.won_revenue,
       win_rate: dash.win_rate,
       average_deal_size: dash.average_deal_size,
-      forecast_revenue: dash.forecast_revenue ?? latestForecast?.mean ?? null,
-      target_probability: dash.target_probability ?? latestForecast?.target_probability ?? null,
+      forecast_revenue: dash.forecast_revenue ?? null,
+      target_probability: dash.target_probability ?? null,
+      sales_target: dash.sales_target ?? null,
       monthly_revenue: mapMonthly(rev.monthly),
       pipeline_by_stage: stageBreakdown(pipe),
       recent_opportunities: recent.map(mapRecentOpportunity),

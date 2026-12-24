@@ -34,7 +34,9 @@ import {
   Lightbulb,
   LineChart,
   Loader2,
+  Megaphone,
   Plus,
+  Printer,
   RefreshCw,
   Trash2,
 } from 'lucide-vue-next'
@@ -58,7 +60,7 @@ const productServices = ref<ProductServiceEstimate[]>([])
 const resultLoading = ref(false)
 const error = ref('')
 
-const canManage = computed(() => auth.isAdmin || auth.isSalesManager)
+const canManage = computed(() => auth.isSalesManager)
 const isDone = (run: ForecastRun) => run.status === 'COMPLETED' || run.status === 'FAILED'
 
 const polling = usePolling(
@@ -162,6 +164,34 @@ async function loadScenarios() {
   }
 }
 
+const publishing = ref(false)
+
+async function togglePublication() {
+  const run = polling.data
+  if (!run) return
+  const published = !!run.published_at
+  const ok = await ui.askConfirmation({
+    title: published ? 'Batalkan Publikasi' : 'Setujui & Publikasikan',
+    message: published
+      ? 'Tarik hasil prediksi ini? Sales tidak dapat melihatnya lagi.'
+      : 'Publikasikan hasil prediksi ini? Seluruh Sales dapat melihatnya di menu Hasil Prediksi.',
+    confirmLabel: published ? 'Batalkan Publikasi' : 'Publikasikan',
+    danger: published,
+    variant: published ? 'warning' : 'info',
+  })
+  if (!ok) return
+  publishing.value = true
+  try {
+    await (published ? forecastsApi.unpublish(runId) : forecastsApi.publish(runId))
+    polling.data = await forecastsApi.get(runId)
+    ui.celebrate('update', published ? 'Publikasi hasil prediksi dibatalkan' : 'Hasil prediksi telah dipublikasikan')
+  } catch (e) {
+    ui.notify('error', getApiErrorMessage(e))
+  } finally {
+    publishing.value = false
+  }
+}
+
 async function removeRun() {
   const ok = await ui.askConfirmation({
     message: `Yakin ingin menghapus forecast "${polling.data?.forecast_name || polling.data?.name}"?`,
@@ -249,6 +279,7 @@ onMounted(async () => {
               {{ polling.data.use_trend ? 'Dengan tren' : 'Tanpa tren' }}
             </span>
             <BaseBadge :value="polling.data.status" />
+            <BaseBadge v-if="polling.data.published_at" value="VALIDATED">Dipublikasikan</BaseBadge>
           </div>
           <p class="mt-1 text-sm text-slate-500">
             Forecast: {{ formatDate(polling.data.forecast_start_date || polling.data.period_start) }} →
@@ -261,8 +292,28 @@ onMounted(async () => {
             · {{ polling.data.revenue_category || 'ALL' }}
             · {{ polling.data.principal?.name || 'Semua Principal' }}
           </p>
+          <p v-if="polling.data.published_at" class="mt-1 text-xs text-slate-500">
+            Dipublikasikan {{ formatDate(polling.data.published_at, true) }}
+            <template v-if="polling.data.publisher"> oleh {{ polling.data.publisher.name }}</template>
+          </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="canManage && polling.data.status === 'COMPLETED'"
+            class="btn-sm"
+            :class="polling.data.published_at ? 'btn-secondary' : 'btn-primary'"
+            :disabled="publishing"
+            @click="togglePublication"
+          >
+            <Megaphone class="h-3.5 w-3.5" /> {{ polling.data.published_at ? 'Batalkan Publikasi' : 'Setujui & Publikasikan' }}
+          </button>
+          <button
+            v-if="canManage && polling.data.status === 'COMPLETED'"
+            class="btn-secondary btn-sm"
+            @click="router.push({ name: 'reports', query: { forecast: String(runId) } })"
+          >
+            <Printer class="h-3.5 w-3.5" /> Cetak Laporan
+          </button>
           <button v-if="canManage" class="btn-secondary btn-sm" @click="router.push({ name: 'forecast-evaluation', params: { id: runId } })">
             <LineChart class="h-3.5 w-3.5" /> Evaluasi
           </button>
@@ -275,7 +326,7 @@ onMounted(async () => {
           <button v-if="canManage" class="btn-secondary btn-sm" @click="renameOpen = true">
             <Pencil class="h-3.5 w-3.5" /> Ganti Nama
           </button>
-          <button v-if="canManage" class="btn-danger btn-sm" @click="removeRun">
+          <button v-if="canManage && !polling.data.published_at" class="btn-danger btn-sm" @click="removeRun">
             <Trash2 class="h-3.5 w-3.5" /> Hapus
           </button>
         </div>

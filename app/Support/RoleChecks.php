@@ -22,22 +22,20 @@ trait RoleChecks
         return $user->role?->name === Role::SALES_MANAGER->value;
     }
 
-    public function isManagement(User $user): bool
-    {
-        return $user->role?->name === Role::MANAGEMENT->value;
-    }
-
+    /**
+     * Boleh melihat data penjualan seluruh Sales (tanpa mengubahnya).
+     */
     public function isViewer(User $user): bool
     {
-        return $this->isAdmin($user) || $this->isManager($user) || $this->isManagement($user);
+        return $this->isAdmin($user) || $this->isManager($user);
     }
 
     /**
-     * Tambah/ubah master data (product, principal, company, price list, dst).
-     * Hapus tetap khusus ADMIN karena data sudah dipakai di transaksi.
+     * Master data (produk, principal, kategori, pelanggan, price list, dst)
+     * hanya dikelola Admin.
      */
     public function canManageMasterData(User $user): bool
     {
-        return $this->isAdmin($user) || $this->isManager($user);
+        return $this->isAdmin($user);
     }
 }

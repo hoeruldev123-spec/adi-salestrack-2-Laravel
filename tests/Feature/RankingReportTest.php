@@ -231,12 +231,12 @@ class RankingReportTest extends TestCase
         $this->assertSame(1, $row['total_deals']);
     }
 
-    public function test_ranking_reports_are_accessible_for_bod_and_admin(): void
+    public function test_ranking_reports_are_accessible_for_manager_and_admin(): void
     {
-        $bod = $this->actor(Role::MANAGEMENT->value);
+        $manager = $this->actor(Role::SALES_MANAGER->value);
         $admin = $this->actor(Role::ADMIN->value);
 
-        foreach ([$bod, $admin] as $actor) {
+        foreach ([$manager, $admin] as $actor) {
             $this->actingAs($actor, 'sanctum')
                 ->getJson('/api/v1/reports/ranking/sales')
                 ->assertOk();

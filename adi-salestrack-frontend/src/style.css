@@ -91,3 +91,38 @@ body {
 ::-webkit-scrollbar-thumb {
   @apply rounded-full bg-slate-300;
 }
+
+/* ---------- Laporan ---------- */
+.report-table {
+  @apply w-full border-collapse text-xs;
+}
+.report-table th {
+  @apply border border-slate-300 bg-slate-100 px-2 py-1.5 text-left font-semibold;
+}
+.report-table td {
+  @apply border border-slate-300 px-2 py-1.5 align-top;
+}
+.report-table tr {
+  break-inside: avoid;
+}
+
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  body:has(> .print-sheet) > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    print-color-adjust: exact;
+  }
+  body:has(> .print-sheet) {
+    background: #fff;
+  }
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+}

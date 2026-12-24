@@ -1,7 +1,7 @@
 <script lang="ts">
 export const title = 'Validasi Perhitungan Manual'
 export const notes = `
-Sebelum dipakai, hasil aplikasi dibandingkan dengan perhitungan manual sebagai acuan (subbab 4.3.1, Tabel 4.18). Kasusnya prediksi 2024 dari data 2020–2023.
+Sebelum dipakai, hasil aplikasi dibandingkan dengan perhitungan manual sebagai acuan (subbab 4.3.1, Tabel 4.27). Kasusnya prediksi 2024 dari data 2020–2023.
 
 Dengan data, jumlah kelas, dan bilangan acak yang sama, lebar kelas, total iterasi ke-1 sampai ke-3 (tanpa tren dan dengan tren), serta parameter garis tren a dan b sama persis dengan keluaran aplikasi.
 
@@ -20,7 +20,7 @@ const same = manualValidation.filter((r) => r.note === 'Sama').length
 </script>
 
 <template>
-  <SlideFrame kicker="Implementasi · Verifikasi Algoritma" title="Perhitungan Manual vs Aplikasi" subtitle="Kasus prediksi 2024 dari data dummy 2020–2023 · data, kelas, dan bilangan acak yang sama (Tabel 4.18)">
+  <SlideFrame kicker="Implementasi · Verifikasi Algoritma" title="Perhitungan Manual vs Aplikasi" subtitle="Kasus prediksi 2024 dari data dummy 2020–2023 · data, kelas, dan bilangan acak yang sama (Tabel 4.27)">
     <div class="grid h-full gap-5 md:grid-cols-[2.3fr_1fr]">
       <div class="rv min-h-0 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200" style="--d: 2">
         <table class="w-full text-[0.82rem] tabular-nums">

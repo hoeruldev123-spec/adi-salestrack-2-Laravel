@@ -32,7 +32,7 @@ const ui = useUiStore()
 const auth = useAuthStore()
 const { formatDate } = useFormat()
 
-const canViewAll = computed(() => auth.isAdmin || auth.isSalesManager || auth.isManagement)
+const canViewAll = computed(() => auth.isSalesManager)
 
 type Period = '' | 'today' | 'upcoming' | 'overdue'
 const periodTabs: { key: Period; label: string }[] = [
@@ -114,7 +114,7 @@ function isOverdue(a: Activity): boolean {
 }
 
 function canChange(a: Activity): boolean {
-  return auth.isAdmin || auth.isSalesManager || a.user?.id === auth.user?.id
+  return auth.isSales && a.user?.id === auth.user?.id
 }
 
 async function markDone(a: Activity) {
@@ -140,7 +140,7 @@ onMounted(async () => {
   page.perPage = 20
   page.load()
   if (canViewAll.value) {
-    users.value = await usersApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
+    users.value = await usersApi.sales().catch(() => [])
   }
 })
 </script>

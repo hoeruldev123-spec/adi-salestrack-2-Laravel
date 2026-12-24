@@ -48,10 +48,16 @@ const columns: ColumnDef[] = [
     render: (r) => String((r.simulation_count as number) ?? 0).replace(/\B(?=(\d{3})+(?!\d))/g, '.'),
   },
   { key: 'status', label: 'Status', render: (r) => h(BaseBadge, { value: r.status as string }) },
+  {
+    key: 'published_at',
+    label: 'Publikasi',
+    render: (r) =>
+      r.published_at ? h(BaseBadge, { value: 'VALIDATED' }, () => 'Dipublikasikan') : h('span', { class: 'text-slate-400' }, '-'),
+  },
   { key: 'created_at', label: 'Dibuat', render: (r) => formatDate(r.created_at as string, true) },
 ]
 
-const canManage = auth.isAdmin || auth.isSalesManager
+const canManage = auth.isSalesManager
 const renameTarget = ref<{ id: number; name: string } | null>(null)
 
 function duplicate(row: Record<string, unknown>) {
@@ -105,7 +111,7 @@ onMounted(() => page.load())
         <label class="label">Status</label>
         <BaseSelect v-model="filters.status" :options="FORECAST_RUN_STATUSES" all-label="Semua Status" width="w-44" />
       </div>
-      <button v-if="auth.isAdmin || auth.isSalesManager" class="btn-primary" @click="router.push('/forecasts/new')">
+      <button v-if="auth.isSalesManager" class="btn-primary" @click="router.push('/forecasts/new')">
         + Buat Forecast Run
       </button>
     </div>
@@ -118,7 +124,8 @@ onMounted(() => page.load())
         action-label="Buat Forecast Run"
         :show-view="true"
         :show-edit="false"
-        :show-delete="auth.isAdmin || auth.isSalesManager"
+        :show-delete="auth.isSalesManager"
+        :row-can-delete="(row) => !row.published_at"
         @action="router.push('/forecasts/new')"
         @view="openDetail"
         @delete="remove"

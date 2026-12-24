@@ -3,11 +3,10 @@ import { computed, h, onMounted, reactive, ref } from 'vue'
 import { usersApi, type User } from '@/api/users'
 import { rolesApi } from '@/api/roles'
 import { usePagination } from '@/composables/usePagination'
-import { usePermissions } from '@/composables/usePermissions'
 import { useUiStore } from '@/stores/ui'
 import { useFormat } from '@/composables/useFormat'
 import { getApiErrorMessage, getFieldError } from '@/utils/form'
-import { ENTITY_STATUSES, badgeColor, roleNameOf } from '@/constants'
+import { ENTITY_STATUSES, ROLE_LABELS, roleNameOf } from '@/constants'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { GENDER_OPTIONS, type AvatarSubject, type Gender } from '@/utils/avatar'
 import BaseBadge from '@/components/common/BaseBadge.vue'
@@ -19,7 +18,6 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
-const { isAdmin, isSalesManager, auth } = usePermissions()
 const { formatDate } = useFormat()
 
 const page = usePagination((params) => usersApi.list(params))
@@ -55,24 +53,12 @@ const columns: ColumnDef[] = [
       ]),
   },
   { key: 'email', label: 'Email', render: (r) => r.email },
-  { key: 'role', label: 'Role', render: (r) => h(BaseBadge, { value: roleNameOf(r.role) }) },
+  { key: 'role', label: 'Role', render: (r) => h(BaseBadge, { value: roleNameOf(r.role) }, () => ROLE_LABELS[roleNameOf(r.role)] ?? roleNameOf(r.role)) },
   { key: 'status', label: 'Status', render: (r) => h(BaseBadge, { value: r.status as string }) },
   { key: 'created_at', label: 'Dibuat', render: (r) => formatDate(r.created_at as string, true) },
 ]
 
-// Sales Manager hanya boleh membuat akun SALES dan mengubah/menonaktifkan
-// akun SALES lain; role tidak bisa diubah. Hapus user khusus Admin.
-const roleOptions = computed(() =>
-  roles.value
-    .filter((r) => isAdmin.value || r.name === 'SALES')
-    .map((r) => ({ value: r.name, label: r.name })),
-)
-const canChangeRole = computed(() => isAdmin.value || (!editing.value && isSalesManager.value))
-
-function rowCanEdit(row: Record<string, unknown>): boolean {
-  if (isAdmin.value) return true
-  return isSalesManager.value && roleNameOf(row.role) === 'SALES' && row.id !== auth.user?.id
-}
+const roleOptions = computed(() => roles.value.map((r) => ({ value: r.name, label: ROLE_LABELS[r.name] ?? r.name })))
 
 function roleIdOf(roleName: string): number {
   const found = roles.value.find((r) => r.name === roleName)
@@ -114,7 +100,7 @@ async function save() {
         status: form.status,
         gender: form.gender,
         position: form.position.trim() || null,
-        ...(isAdmin.value ? { role_id: roleIdOf(form.role) } : {}),
+        role_id: roleIdOf(form.role),
       })
       ui.celebrate('update', 'User berhasil diperbarui')
     } else {
@@ -161,7 +147,6 @@ onMounted(() => {
   page.load()
   rolesApi.list().then((r) => (roles.value = r)).catch(() => {})
 })
-void badgeColor
 </script>
 
 <template>
@@ -179,8 +164,6 @@ void badgeColor
         action-label="Tambah User"
         empty-subtitle="User akan muncul di sini setelah ditambahkan"
         :show-view="false"
-        :show-delete="isAdmin"
-        :row-can-edit="rowCanEdit"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"
@@ -209,8 +192,7 @@ void badgeColor
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label">Role</label>
-            <BaseSelect v-model="form.role" :options="roleOptions" :invalid="!!fieldErrors.role_id" :disabled="!canChangeRole" />
-            <p v-if="isSalesManager" class="mt-1 text-xs text-slate-500">Sales Manager hanya dapat mengelola akun SALES.</p>
+            <BaseSelect v-model="form.role" :options="roleOptions" :invalid="!!fieldErrors.role_id" />
             <p v-if="fieldErrors.role_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.role_id }}</p>
           </div>
           <div>

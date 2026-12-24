@@ -14,7 +14,7 @@ import type { ColumnDef } from '@/components/common/CrudTable.vue'
 
 const ui = useUiStore()
 const { formatDate } = useFormat()
-const { canManageMaster, canDeleteMaster } = usePermissions()
+const { canManageMaster } = usePermissions()
 
 const page = usePagination((params) => productCategoriesApi.list(params))
 const modalOpen = ref(false)
@@ -99,7 +99,7 @@ onMounted(() => page.load())
         action-label="Tambah Kategori"
         :show-view="false"
         :show-edit="canManageMaster"
-        :show-delete="canDeleteMaster"
+        :show-delete="canManageMaster"
         @action="openCreate"
         @edit="openEdit"
         @delete="remove"

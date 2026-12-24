@@ -57,15 +57,16 @@ class SalesProfileController extends Controller
             return ApiResponse::notFound('Sales profile not found');
         }
 
-        $isViewer = $this->isViewer($request->user());
+        // Data akun Sales lain hanya boleh diubah Admin.
+        $isAdmin = $this->isAdmin($request->user());
 
-        if ($request->user()->id !== $sales->id && ! $isViewer) {
+        if ($request->user()->id !== $sales->id && ! $isAdmin) {
             return ApiResponse::forbidden();
         }
 
         $data = $request->validated();
 
-        if (! $isViewer) {
+        if (! $isAdmin) {
             unset($data['status']);
         }
 

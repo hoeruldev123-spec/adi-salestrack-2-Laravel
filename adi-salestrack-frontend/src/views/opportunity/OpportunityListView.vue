@@ -116,8 +116,8 @@ watch(
 onMounted(async () => {
   page.load()
   companies.value = await companiesApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
-  if (auth.isAdmin || auth.isSalesManager || auth.isManagement) {
-    users.value = await usersApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
+  if (auth.isSalesManager) {
+    users.value = await usersApi.sales().catch(() => [])
   }
   principals.value = await principalsApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
   categories.value = await productCategoriesApi.list({ per_page: 100 }).then((r) => r.data).catch(() => [])
@@ -140,7 +140,7 @@ onMounted(async () => {
         <label class="label">Status</label>
         <BaseSelect v-model="filters.status" :options="OPPORTUNITY_STATUSES" all-label="Semua Status" width="w-36" />
       </div>
-      <div v-if="auth.isAdmin || auth.isSalesManager || auth.isManagement">
+      <div v-if="auth.isSalesManager">
         <label class="label">Sales</label>
         <BaseSelect v-model="filters.sales_id" :options="users.map((u) => ({ value: u.id, label: u.name }))" all-label="Semua Sales" width="w-44" />
       </div>
@@ -153,7 +153,7 @@ onMounted(async () => {
         <BaseSelect v-model="filters.category_id" :options="categories.map((c) => ({ value: c.id, label: c.name }))" all-label="Semua Kategori" width="w-44" />
       </div>
       <button
-        v-if="auth.isAdmin || auth.isSales || auth.isSalesManager"
+        v-if="auth.isSales"
         class="btn-primary ml-auto"
         @click="router.push('/opportunities/new')"
       >
@@ -166,9 +166,11 @@ onMounted(async () => {
         :columns="columns"
         :rows="page.items as unknown[]"
         :loading="page.loading"
-        action-label="Buat Opportunity"
-        :show-edit="auth.isAdmin || auth.isSales || auth.isSalesManager"
-        :show-delete="auth.isAdmin || auth.isSales || auth.isSalesManager"
+        :action-label="auth.isSales ? 'Buat Opportunity' : ''"
+        :empty-subtitle="auth.isSales ? 'Mulai dengan menambahkan data baru' : 'Belum ada opportunity yang dicatat Sales'"
+        show-view
+        :show-edit="auth.isSales"
+        :show-delete="auth.isSales"
         @action="router.push('/opportunities/new')"
         @view="openDetail"
         @edit="openEdit"
